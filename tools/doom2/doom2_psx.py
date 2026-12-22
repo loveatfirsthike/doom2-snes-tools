@@ -267,14 +267,16 @@ SECTOR_FIXES = {
 }
 # maps taken from DOOM2.WAD instead: the user found the PSX Icon map (bars, Cyberdemon, booth) too complex
 PC_MAPS = {30}
-# PC maps: sector (floor, ceiling). MAP30: 8 = the shaft behind the face's slot, up to the slot's floor; 12 = the
-# pillar with the lift, at its top height for RIPDOOM's lift data (doom2_icon.PILLAR_*)
-PC_SECTOR_FIXES = {30: {8: (384, 416), 12: (352, 640)}}
+# PC maps: sector (floor, ceiling). MAP30: 12 = the pillar with the lift, at its top height for RIPDOOM's lift data (doom2_icon.PILLAR_*)
+PC_SECTOR_FIXES = {30: {12: (352, 640)}}
 # lines whose special goes (PSX maps)
 LINE_DROPS = {}
 # the Icon's brain: from the end of its shaft to just behind the slot (doom2_icon); Ultra-Violence's Revenant
 # stands right in front of it, in the line of fire: to one side
 THING_MOVES = {30: {88: (2880, 1432), 66: (3520, 896)}}
+# decorations put on a map: (x, y, thing). MAP30: the end of the room behind the Icon's face, where Doom II keeps
+# its brain; thing 20's picture is doom2_art.OWN_IMAGES
+THING_ADDS = {30: [(2880, 1648, 20)]}
 # number 64 is a hanging chain in the PSX files, not an Arch-vile: kept (as an Arch-vile) only where Doom II has
 # one on the same spot
 REAL_VILES = {25: {(1824, -2864)}}
@@ -303,6 +305,8 @@ def pc_map_lumps(pc_map):
         t = struct.unpack_from('<H', lumps['THINGS'], j + 6)[0]
         if t in THING_MOVES.get(pc_map, {}):
             struct.pack_into('<hh', lumps['THINGS'], j, *THING_MOVES[pc_map][t])
+    for x, y, t in THING_ADDS.get(pc_map, []):
+        lumps['THINGS'] += struct.pack('<hhHHH', x, y, 270, t, 7)
     return {k: bytes(lumps[k]) for k in ('THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SECTORS')}
 
 
@@ -361,6 +365,8 @@ def convert(pc_map, log=None):
                     next_tag += 1
                 tag = dest['_tag']
                 stats['tid_teleport'][tid] += 1
+        if b.get('special') == 22:
+            sp, note = _lower_to_nearest(sp, tag, by, sector_of_side)
         if b.get('special'):
             stats['special'][(b['special'], sp)] += 1
         if note:
@@ -450,6 +456,28 @@ def _turbo_stairs(lines, secs, sector_of_side, stats):
     for r in rows:
         out += struct.pack('<7H', *r)
     return out
+
+
+def _lower_to_nearest(sp, tag, by, sector_of_side):
+    """Floor_LowerToNearest = down to the next lower floor around. Doom only has 'to the highest' (19 ...) and
+    'to the lowest' (38 ...) neighbour: take the one that gives the same height. MAP20's two boss platforms
+    touch each other, so 'to the highest' would leave both where they are."""
+    floor = [int(b.get('heightfloor', 0)) for b in by['sector']]
+    near = collections.defaultdict(set)
+    for b in by['linedef']:
+        if b.get('sideback', -1) >= 0:
+            p, q = sector_of_side[b['sidefront']], sector_of_side[b['sideback']]
+            if p != q:
+                near[p].add(floor[q])
+                near[q].add(floor[p])
+    lower = {19: 38, 83: 82, 102: 23, 45: 60}
+    for k, b in enumerate(by['sector']):
+        below = [f for f in near[k] if f < floor[k]]
+        if b.get('id', 0) != tag or not below or max(below) == max(near[k]):
+            continue
+        return lower[sp], ('lower to nearest -> lower to lowest' if max(below) == min(near[k])
+                           else 'lower to nearest -> lower to lowest (TOO LOW)')
+    return sp, 'lower to nearest -> lower to highest'
 
 
 def _death_doors(by, lines, sector_of_side, stats):

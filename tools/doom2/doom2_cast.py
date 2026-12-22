@@ -70,16 +70,16 @@ CAST = [
      'brsdth', ['BOS2I0', 'BOS2K0', 'BOS2O0']),
     ('BARON OF HELL', 'brssit', W(Z4('BOSS'), 14, 2), [('BOSSE1', 14, None), ('BOSSF1', 14, None), ('BOSSG1', 14, 'firsht')],
      'brsdth', ['BOSSI0', 'BOSSJ0', 'BOSSK0', 'BOSSL0', 'BOSSM0']),
-    ('ARACHNOTRON', 'spisit', W(['BSPIA1D1', 'BSPIC1F1'], 14, 4),
-     [('BSPIG1', 24, None)] + [('BSPIH1', 7, 'firsht'), ('BSPIG1', 7, None)] * 3,
+    ('ARACHNOTRON', 'bspsit', W(['BSPIA1D1', 'BSPIC1F1'], 14, 4),
+     [('BSPIG1', 24, None)] + [('BSPIH1', 7, 'plasma'), ('BSPIG1', 7, None)] * 3,
      'dmpain', ['BSPIJ0', 'BSPIL0', 'BSPIN0', 'BSPIP0']),
-    ('PAIN ELEMENTAL', 'cacsit', W(['PAINA1', 'PAINC1'], 20, 3), [('PAIND1', 17, None), ('PAINF1', 20, 'sklatk')],
+    ('PAIN ELEMENTAL', 'pesit', W(['PAINA1', 'PAINC1'], 20, 3), [('PAIND1', 17, None), ('PAINF1', 20, 'sklatk')],
      'cacdth', ['PAINH0', 'PAINJ0', 'PAINL0']),
-    ('REVENANT', 'bgsit1', W(['SKELA1D1', 'SKELC1F1'], 14, 4), [('SKELJ1', 20, 'firsht'), ('SKELK1', 20, None)],
+    ('REVENANT', 'skesit', W(['SKELA1D1', 'SKELC1F1'], 14, 4), [('SKELJ1', 20, 'firsht'), ('SKELK1', 20, None)],
      'bgdth1', ['SKELM0', 'SKELO0', 'SKELQ0']),
-    ('MANCUBUS', 'brssit', W(['FATTA1', 'FATTC1'], 17, 4), [('FATTG1', 30, None)] + [('FATTH1', 17, 'firsht'), ('FATTG1', 10, None)] * 2,
+    ('MANCUBUS', 'mansit', W(['FATTA1', 'FATTC1'], 17, 4), [('FATTG1', 30, None)] + [('FATTH1', 17, 'firsht'), ('FATTG1', 10, None)] * 2,
      'brsdth', ['FATTK0', 'FATTM0', 'FATTO0', 'FATTT0']),
-    ('ARCH-VILE', 'brssit', W(['VILEA1D1', 'VILEC1F1'], 10, 5), [('VILEH1', 34, None), ('VILEN1', 34, 'firxpl')],
+    ('ARCH-VILE', 'vilsit', W(['VILEA1D1', 'VILEC1F1'], 10, 5), [('VILEH1', 34, None), ('VILEN1', 34, 'firxpl')],
      'brsdth', ['VILER0', 'VILEV0', 'VILEZ0']),
     ('SPIDER MASTERMIND', 'spisit', W(['SPIDA1', 'SPIDB1', 'SPIDC1'], 14, 3),
      [('SPIDG1', 24, None)] + [('SPIDH1', 7, 'pistol'), ('SPIDG1', 7, None)] * 4,
@@ -638,6 +638,7 @@ CDR780
 ;
 	SECTION	CASTGSU,RELOC,BASE=$80000000,RORG=$8000
 	cpu	sfx
+_CastGSU0
 	align	16
 _CastGSU
 	ibt	r0,#$70
@@ -759,6 +760,7 @@ _CGS800
 	rpix
 	stop
 	nop
+	dcb.b	16-(_CastGSU-_CastGSU0),0	; always the same size, or the linker never settles
 	cpu	65816
 
 	SECTION	CASTTABS,RELOC,BASE=$80000000,RORG=$400000
@@ -899,7 +901,8 @@ def tile4(px):
 
 def effects(fx):
     t = open(os.path.join(fx, 'HD3', 'REALITY', 'MUSIC', 'doommus.asm'), encoding='latin-1').read()
-    return {m[1]: int(m[2]) for m in re.finditer(r'^(\w+)_eff\s*=\s*(\d+)', t, re.M)}
+    return {**{m[1]: int(m[2]) for m in re.finditer(r'^(\w+)_eff\s*=\s*(\d+)', t, re.M)},
+            **{c['lump'][2:].lower(): c['effect'] for c in dm.CALLS}}
 
 
 def main():

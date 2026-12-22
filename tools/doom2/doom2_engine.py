@@ -671,9 +671,26 @@ _RU2XYUsed
           '\tmove\trAmmoCount,#2\t\t\t; #Ammo to subtract\n'
           '\tmove\tr0,#16\t\t\t\t; Light Level\n'
           '\tbra\t_RLFireGun\n\tnop\n')
+    shot = '\tmove\trSoundEffect,#%s\t\t; Sound Effect\n\tmove\trAmmoCount,#1\t\t\t\t; #Ammo to subtract\n\tmove\tr0,#24'
+    s.sub(shot % 'firsht_eff', shot % f'{dm.PLASMA_EFF}' )      # the plasma rifle's own sound (dm.CALLS)
+    # the BFG makes its sound on the trigger (rlweapons2.a wsBFG1): none when the ball leaves
+    s.sub('\tmove\trSoundEffect,#firsht_eff\t\t; Sound Effect\n\tmove\trAmmoCount,#40',
+          f'\tmove\trSoundEffect,#0\t\t\t; No Sound Effect ({MARK}: wsBFG1 made it)\n\tmove\trAmmoCount,#40')
+    s.sub('_RLFP1400\n\tlink\t#4\t\t\t\t; Make Sound Effect\n\tiwt\tr15,#<_RLPlayerSoundEffect\n'
+          ';\tfrom\tr0\t\t\t\t; Update Ammo Amount\n\tsbk\n',
+          '_RLFP1400\n;\tfrom\tr0\t\t\t\t; Update Ammo Amount\n\tsbk\n'
+          f'\tmoves\trSoundEffect,rSoundEffect\t; Any Sound Effect? ({MARK})\n\tbeq\t_RLFP1600\n\tnop\n'
+          '\tlink\t#4\t\t\t\t; Make Sound Effect\n\tiwt\tr15,#<_RLPlayerSoundEffect\n\tnop\n')
     out.append(s)
 
     s = pristine(fx, 'rlweapons2.a')
+    # the chainsaw's two sound routines (unused: it is the Super Shotgun now) make way for the BFG's
+    a = s.t.index(';\n;\t* * * * * * *       FIRE CHAINSAW SOUND ')
+    b = s.t.index(';\n;\t* * * * * * *       READY WEAPON ')
+    s.t = (s.t[:a] + f';\n;\t* * * * * * *       BFG SOUND ({MARK})       * * * * * * *\n;\n_RLBFGSound\n'
+           f'\tmove\tr3,#{dm.BFG_EFF}\t\t\t\t; Sound Effect\n\tiwt\tr15,#<_RLPlayerSoundEffect\n\tnop\n' + s.t[b:])
+    s.t, n = re.subn(r'(\nwsBFG1\n\tdc\.w\t<)_RLWeaponNull\b', r'\1_RLBFGSound', s.t)
+    assert n == 1
     # out of ammo: the chainsaw slot is a gun now, so don't skip it, and fall back to the fist
     old = '\tsub\t#wtChainSaw\n\tbeq\t_RLNewWeapon%d\t\t\t; Yes, Don\'t Take Initially!\n'
     for k in (2, 6):
@@ -798,11 +815,19 @@ _RU2XYUsed
     assert 'image\tRLDATA:COMP/ScoreE2' not in s.t and '\tdc.4\tScoreE2' not in s.t
     story_screens(s)
     out.append(s)
+    s = ca.Src(fx, 'rlsound3.a')
+    s.t = re.sub(r'^(sxMissileLaunch[ \t]*\n)sxPlasmaLaunch[ \t]*\n', r'\1', s.t, flags=re.M)   # its own sound (dm.CALLS)
+    blk(s, 'calls', ';\n;\t>>>   PLATFORMS   <<<\n;\n', dm.sound_rows(), before=True)
+    out.append(s)
+    s = ca.Src(fx, 'rlsound.a')
+    # four sounds can stream at a time and a fifth is dropped: in a big fight that was the BFG
+    blk(s, 'bfgslot', ';\n;\t>>>   NO FREE TURBOSOUNDS!   <<<\n;\n',
+        f'\tcmp\t#{dm.BFG_WAVE}\t\t\t\t; The BFG? It takes the oldest sound\'s place\n'
+        '\tbne\t_RIUSQ3500\n\tldx\tTSoundsI\n\tbra\t_RIUSQ5000\n_RIUSQ3500\n')
     if dm.ICON:
-        s = ca.Src(fx, 'rlsound.a')
         blk(s, 'castsound', ';\n;\t* * * * * * *       QUEUE A REGULAR SOUND EFFECT       * * * * * * *\n',
             cast.SOUND, before=True)
-        out.append(s)
+    out.append(s)
     # the light tables must not start at $xx0000: a surface's light is stored as the table page's low byte and
     # 0 means 'sky', so full brightness turned floors and ceilings into sky whenever the linker put them there
     s = ca.Src(fx, 'rlcolour.a')
@@ -816,9 +841,23 @@ _RU2XYUsed
                              count=1, flags=re.M)
             assert n == 1, (ep, mp)
     out.append(s)
+    # one episode per cartridge: no episode menu, the skill starts the game
     s = ca.Src(fx, 'rlmenus.a')
-    s.sub('\tldx\tMenuSkillLevel\t\t\t; Skill Level\n\tcpx\t#2\n\tbcc\t_RLEMCInit2',
-          f'\tldx\tMenuSkillLevel\t\t\t; Skill Level\n\tcpx\t#99\t\t\t\t; {MARK}: Episode 1 only\n\tbcc\t_RLEMCInit2')
+    if '_RLEpisodeMenuData' in s.t:
+        a = s.t.index('_RLSMCSkillLevel\n\tpla')
+        b = s.t.index(';\n;\t>>>   MAIN MENU   <<<\n', a)
+        s.t = (s.t[:a] + f'_RLSMCSkillLevel\n\tlda\tMenuItem\t\t\t; Skill Level ({MARK}: starts the game)\n'
+               '\tsta\tMenuSkillLevel\n\tsta\t_SkillLevel\n\tlda\t#($4c52&$00ff)\t\t\t; NEW GAME!\n'
+               '\tsta\t!(ExitLevel+RLSNESGSUXVarsO)\n\tsec\n\trts\n' + s.t[b:])
+        for start, end, keep in ((';\n;\t* * * * * * *       EPISODE MENU CODE ', '_RLEMCEpisode\n', None),
+                                 (';\n;\t* * * * * * *       EPISODE MENU       ', '_RLEpisodeMenuData\n', None),
+                                 (';\n;\t* * * * * * *       EPISODE MENU DATA ', 'RLEpisodeMenuHDMATM\n', None)):
+            a = s.t.index(start)
+            b = s.t.index(end, a)
+            m = re.search(r'\n;\n;\t\* \* \*', s.t[b:])
+            b = b + m.start() + 1 if m else len(s.t)
+            s.t = s.t[:a] + s.t[b:]
+        assert 'Episode' not in re.sub(r';.*', '', s.t) and s.t.count('_RLEMCSkillMenu') == 1, 'episode menu'
     out.append(s)
 
     # bigger levels (doom2_monsters.LIMIT_*): the sector table must stay first in RAM7D (RIPDOOM bakes its

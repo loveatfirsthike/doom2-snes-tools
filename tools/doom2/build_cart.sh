@@ -7,6 +7,7 @@
 # Engine patches only (after changing doom2_engine.py):         sh tools/doom2/build_cart.sh 2 code
 # Engine and music/sound (doom2_music.py, doom2_sfx.py):       sh tools/doom2/build_cart.sh 2 audio
 # Engine, cheat menu and levels together, one relink:           sh tools/doom2/build_cart.sh 2 update
+# The same plus music, sounds and sprites (all but the walls and the title/score art):             sh tools/doom2/build_cart.sh 2 refresh
 set -e
 export D2_EPISODE=${1:-1}
 MODE=${2:-all}
@@ -34,23 +35,36 @@ if [ "$MODE" = code ]; then
     fail
 elif [ "$MODE" = audio ]; then
     py -I tools/doom2/doom2_engine.py --fx "$FX"
+    py -I tools/doom2/doom2_cast.py --fx "$FX"
     py -I tools/doom2/doom2_music.py "$WAD" --out "build/doom2/music_e$D2_EPISODE" --install "$FX" | tail -3
     py -I tools/doom2/doom2_sfx.py "$WAD" --install "$FX" | tail -1
     touch "$FX/HD/source/musicdrv.a" "$FX/HD/source/MUSICDAT.A" "$FX/HD/source/rlsound.a"
     py tools/amiga/uae.py run tools/doom2/jobs/doom2_audio.job --tree "$FX" --timeout 3600 | tail -2
     fail
-elif [ "$MODE" = levels ] || [ "$MODE" = update ]; then
-    if [ "$MODE" = update ]; then
+elif [ "$MODE" = levels ] || [ "$MODE" = update ] || [ "$MODE" = refresh ]; then
+    JOB=$MODE; LINK=tools/amiga/jobs/relink.job
+    if [ "$MODE" != levels ]; then
         py -I tools/doom2/doom2_engine.py --fx "$FX"
         py -I tools/doom2/doom2_cheats.py --fx "$FX" --patch-asm
+        py -I tools/doom2/doom2_cast.py --fx "$FX"
+    fi
+    if [ "$MODE" = refresh ]; then
+        JOB=update; LINK=tools/doom2/jobs/doom2_audio.job
+        py -I tools/doom2/doom2_music.py "$WAD" --out "build/doom2/music_e$D2_EPISODE" --install "$FX" | tail -3
+        py -I tools/doom2/doom2_sfx.py "$WAD" --install "$FX" | tail -1
+        py -I tools/doom2/doom2_art.py "$WAD" --fx "$FX" --fork "$FORK" --images-only
+        py -I tools/doom2/mkwall.py --fx "$FX" both
+        touch "$FX/HD/source/musicdrv.a" "$FX/HD/source/MUSICDAT.A" "$FX/HD/source/rlsound.a" \
+              "$FX/HD/source/rlwalls.a" "$FX/HD/source/rlimages.a" "$FX/HD/source/"rlwallimgdef*.a
     fi
     py -I tools/doom2/doom2_levels.py "$WAD" --fx "$FX"
-    py tools/amiga/uae.py run "build/doom2/jobs/e${D2_EPISODE}_$MODE.job" --tree "$FX" --timeout 1800 | tail -2
+    py tools/amiga/uae.py run "build/doom2/jobs/e${D2_EPISODE}_$JOB.job" --tree "$FX" --timeout 1800 | tail -2
     ripped || exit 1
     grep -E "OBJECTS \(|@@RC=[^0]" amiga/Setup/job.log || true
     py -I tools/doom2/doom2_objfix.py --fx "$FX"
+    [ "$D2_EPISODE" != 3 ] || py -I tools/doom2/doom2_tight.py --fx "$FX"       # the fullest cartridge
     touch "$FX/HD/source/e1my.a" "$FX/HD/source/e2my.a" "$FX/HD/source/rllevels.a"
-    py tools/amiga/uae.py run tools/amiga/jobs/relink.job --tree "$FX" --timeout 3600 | tail -2
+    py tools/amiga/uae.py run "$LINK" --tree "$FX" --timeout 3600 | tail -2
     fail
 else
     # doom2_engine.py builds on the score screen's patches: doom2_intermission.py comes first
@@ -69,6 +83,7 @@ else
     ripped || exit 1
     grep -E "OBJECTS \(|@@RC=[^0]" amiga/Setup/job.log || true
     D2_FX="$FX" D2_SLOTS="$SLOTS" powershell -NoProfile -ExecutionPolicy Bypass -File tools/doom2/post_art.ps1
+    [ "$D2_EPISODE" != 3 ] || py -I tools/doom2/doom2_tight.py --fx "$FX"
     touch "$FX/HD/source/score.a" "$FX/HD/source/e1my.a" "$FX/HD/source/e2my.a"
     py tools/amiga/uae.py run tools/doom2/jobs/doom2_build.job --tree "$FX" --timeout 5400 | tail -2
     fail

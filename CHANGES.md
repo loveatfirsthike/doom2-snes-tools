@@ -36,6 +36,9 @@ perfect one now has a fair way across. No route was removed.
 | **Eight Doom II monsters added**: Chaingunner, Hell Knight, Revenant, Mancubus, Arachnotron, Pain Elemental, Arch-vile and the Icon of Sin | SNES Doom has none of them | It is Doom II, not Doom with new maps |
 | **Pain Elementals fire real Lost Souls**, then switch to soul-shaped projectiles when the level is crowded | The engine can only hold 100 moving objects | They stay dangerous and can't overflow the engine |
 | **Super Shotgun**, in the chainsaw's slot | The engine has eight weapon slots | Doom II's signature weapon, with its own sound and reload |
+| **Their own voices**: the Arch-vile, Arachnotron, Mancubus, Revenant and Pain Elemental have their real alert calls, played every time one wakes up (and the Arch-vile and Arachnotron have their death cries) | The engine lets most monsters call on only one sighting in four, and these five used to borrow other monsters' voices | You hear what is coming before you see it |
+| **The plasma rifle's own shot**, for the player and the Arachnotron | SNES Doom uses the fireball sound for it | It sounds like plasma |
+| **The BFG's own sound**, starting when you pull the trigger | SNES Doom uses the fireball sound, and only when the ball leaves | It charges up, then fires |
 | **Megasphere**, in the Computer Map's slot; every automap is fully revealed instead | One free item slot, two items | The better pickup stays, and nobody loses the map |
 | **Monsters notice you from 512 map units** (768 for the Cyberdemon and Spider Mastermind; the engine's own value is 1200) | Monsters always face you on this engine, so in Doom II's open maps the whole level opened fire at once | Fights happen one group at a time, at a distance where you can see who is shooting |
 | **Hits on the player do half damage** (damaging floors do not change) | Low frame rate and D-pad aiming make dodging much harder than on PC | Tough but fair |
@@ -62,5 +65,8 @@ perfect one now has a fair way across. No route was removed.
 | **Lookalike texture columns are stored once** | Episode 1 with all its textures was over 2 MB | Room for MAP09 without dropping a single texture |
 | **New actions**: crusher switches, light switches, the Icon's lift | The engine never needed them | MAP04, MAP06, MAP28 and MAP30 work as designed |
 | **Used-up doors and switches no longer block the ones behind them** | The engine always takes the first usable wall in reach, even a spent one. In MAP27 the opened blue door hid the skull switch behind it | The red key in MAP27 can be reached, as on PC |
+| **Leftovers removed**: sprites a cartridge never places, the chainsaw's idle sound, the episode menu | Each cartridge is one episode, and the chainsaw is gone | About 10 KB per cartridge, which pays for the BFG's sound and the death cries |
+| **Tighter packing of the title, menu and status bar pictures** (Episode 3) | It is the fullest cartridge | About 650 bytes, with pixel-identical pictures |
+| **Tighter packing of the songs** and two of Doom's sounds that never played replaced | The cartridges are full | About 2 KB per cartridge, which pays for the new voices |
 | **MKWALL in Python** (the wall and sprite packer) | The original takes hours in an emulated Amiga | Seconds, with byte-identical output |
 | **Automatic checks**: object limits, exits that can be reached, and a comparison of every converted level with its source | The original converter fails silently and leaves an old level in place | A broken level stops the build instead of reaching a player |

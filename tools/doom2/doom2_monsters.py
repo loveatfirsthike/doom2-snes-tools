@@ -133,6 +133,41 @@ if ICON:
 for k, m in enumerate(MONSTERS):
     m['type'] = FIRST_NEW_TYPE + 1 + k
 
+# Doom II's own monster calls (doom2_sfx.py streams them from the ROM like the engine's other effects):
+# (engine label, sound lump, monster, slot in its sounds, effect number, wave, instrument, most bytes on
+# cartridges 1, 2, 3). Effect numbers are ones nothing plays: Doom's idle grunt (28 bgact) and
+# distance variants of player sounds. 3321 bytes = one stream buffer; 0 = no room, the shared sound stays.
+AWAKE, DIE = 0, 4
+_CALLS = [
+    ('sxArchVileAwake', 'DSVILSIT', 'ArchVile', AWAKE, 28, 11, 9, 3321, 3321, 3321),
+    ('sxArachnotronAwake', 'DSBSPSIT', 'Arachnotron', AWAKE, 1, 70, 93, 3000, 3321, 2800),
+    ('sxMancubusAwake', 'DSMANSIT', 'Mancubus', AWAKE, 6, 71, 94, 2800, 3321, 2600),
+    ('sxRevenantAwake', 'DSSKESIT', 'Revenant', AWAKE, 9, 72, 95, 2500, 3321, 2400),
+    ('sxPainElementalAwake', 'DSPESIT', 'PainElemental', AWAKE, 21, 73, 96, 2400, 3321, 2300),
+    ('sxArchVileDie', 'DSVILDTH', 'ArchVile', DIE, 54, 74, 97, 3321, 3321, 2700),
+    ('sxArachnotronDie', 'DSBSPDTH', 'Arachnotron', DIE, 80, 75, 98, 3321, 3321, 2500),
+    # the plasma shot (the player's rifle and the Arachnotron) instead of the shared fireball launch. It takes
+    # over Doom's Demon death (wave 30, effect 47), which this engine never plays, at the same size
+    ('sxPlasmaLaunch', 'DSPLASMA', None, None, 47, 30, 28, 2541, 2541, 2541),
+    # the BFG, from the trigger on (rlweapons2.a wsBFG1): the chainsaw's idle sound is gone, its effect, wave
+    # and instrument are free
+    (None, 'DSBFG', None, None, 23, 9, None, 3321, 3321, 3321),
+]
+PLASMA_EFF, BFG_EFF, BFG_WAVE = 47, 23, 9
+CALLS = [dict(label=c[0], lump=c[1], monster=c[2], slot=c[3], effect=c[4], wave=c[5], bsn=c[6],
+              size=c[6 + EPISODE]) for c in _CALLS if c[6 + EPISODE]]
+for _c in CALLS:
+    for _m in MONSTERS:
+        if _m['name'] == _c['monster']:
+            _m['sounds'] = tuple(_c['label'] if k == _c['slot'] else x for k, x in enumerate(_m['sounds']))
+
+
+def sound_rows():
+    """rlsound3.a: one entry per call (any distance; the volume follows the distance)."""
+    return f";\n;\t>>>   MONSTER CALLS ({MARK})   <<<\n;\n" + ''.join(
+        f"{c['label']}\n\tdc.b\t$ff\t\t\t\t; {c['lump']}\n\tdc.b\t{c['effect']}\n" for c in CALLS if c['label'])
+
+
 N_NEW_TYPES = 1 + len(MONSTERS)            # Chaingunner + these: RIPDOOM types >= 15 move up by this
 LAST_ENEMY_TYPE = FIRST_NEW_TYPE + len(MONSTERS)
 NEW_MONSTER_THINGS = {CHAINGUNNER_THING: FIRST_NEW_TYPE, **{m['thing']: m['type'] for m in MONSTERS}}
@@ -231,9 +266,14 @@ def states():
             continue
         u, walk = U(m), tag(m, 'Walk')
         s += f";\n;\t* * * * * * *       {u} STATE TABLE ({MARK})       * * * * * * *\n;\n"
-        s += (f"mos{u}_SLEEP\n\tdc.w\t<_RLMSEnemySleep,<moa{u}_MOVE,<mos{u}_MOVE\nmos{u}_SLEEP0\n"
+        # the engine's monsters call out on 1 sighting in 4; those with their own call always do when they wake
+        # (_RLMSEnemyAwake, as for Doom's soldiers, but without the soldiers' pause)
+        own = any(c['monster'] == m['name'] and c['slot'] == AWAKE for c in CALLS)
+        wake = f'mos{u}_AWAKE' if own else f'mos{u}_MOVE'
+        s += (f"mos{u}_SLEEP\n\tdc.w\t<_RLMSEnemySleep,<moa{u}_MOVE,<{wake}\nmos{u}_SLEEP0\n"
               f"\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_SLEEP\n")
         s += _anim(f"moa{u}_SLEEP", [(6, f'{walk}+0'), (6, f'{walk}+1')], f"moa{u}_SLEEP") + '\n'
+        s += f"{wake}\n\tdc.w\t<_RLMSEnemyAwake\n" if own else ''
         s += (f"mos{u}_MOVE\n\tdc.w\t<_RLMSEnemyMove,<moa{u}_ATTACK,<mos{u}_ATTACK\n\tdc.w\t<_RLMSQEnemyMove\n"
               f"\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_MOVE\n")
         s += _anim(f"moa{u}_MOVE", [(8, f'{walk}+0'), (8, f'{walk}+1')], f"moa{u}_MOVE") + '\n'

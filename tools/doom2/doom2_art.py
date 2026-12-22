@@ -52,6 +52,17 @@ TRIM = {
     'FIRESTICK SHORT BLUE': ('inFireStickShortBlue', 2, 'FireStickShortBlue'),
 }
 DROP_IMAGES = 'PLAY'     # the player's own sprites: multiplayer only; rlimages.i aliases them to the Zombieman
+# sprites no level of a cartridge places (checked against every level's things and the ROM bytes read while
+# playing them all): the slot shows EMPTY_IMAGE instead, which costs nothing. BOSSM0 is a fifth Baron death frame
+# the engine never shows (it stops at the fourth). TROOU0 is the 'dead Imp' decoration, not the Imp's own death.
+UNUSED_IMAGES = {1: ('POSSU0', 'TROOU0', 'BSKUA0', 'CBRAA0', 'ELECA0', 'FSKUA0', 'FSKUB0', 'BOSSM0'),
+                 2: ('TROOU0', 'ELECA0', 'SMITA0', 'POL4A0', 'BOSSM0'),
+                 3: ('TROOU0', 'COLUA0', 'ELECA0', 'TRE1A0', 'BOSSM0')}
+EMPTY_IMAGE = 'BON2B0'
+# a picture of your own (PNG with a see-through background, next to DOOM2.WAD) in an unused decoration's slot;
+# doom2_psx places the decoration. (name, height in the game: it costs about 25 bytes a line). Without the file the
+# slot keeps EMPTY_IMAGE.
+OWN_IMAGES = {3: {'TROOU0': ('nasty_man', 72)}}
 # ROM space (2 MB, shared with levels, sprites, music, code): wall pixel data must stay under WALL_BUDGET
 # bytes after MKWALL packing. Over budget, the least-seen textures (sidedef uses per byte) are stored at
 # half horizontal detail (each column twice: MKWALL stores a repeated column once), and only if that is
@@ -208,12 +219,79 @@ def sprite_iff(lump, remap, rl):
     return H.ilbm(w, h, px, rl)
 
 
+def own_image(path, height, rl):
+    """PNG -> IFF in the engine's palette (see-through below half opacity), cropped to what is visible."""
+    from PIL import Image
+    im = Image.open(path).convert('RGBA')
+    im = im.crop(im.getchannel('A').point(lambda v: 255 * (v >= 128)).getbbox())
+    if im.height > height:
+        im = im.resize((round(im.width * height / im.height), height), Image.LANCZOS)
+    b = im.tobytes()
+    px = [H.nearest_slot(tuple(b[i:i + 3]), rl) if b[i + 3] >= 128 else 0 for i in range(0, len(b), 4)]
+    return H.ilbm(im.width, im.height, px, rl)
+
+
+def images(fx, fork, wad_path, w, remap, rl):
+    """The sprites: IFF files and ImageList."""
+    ART, FART = os.path.join(fx, 'HD2/REALITY2/ART'), os.path.join(fork, 'HD2/REALITY2/ART')
+    SRC, FSRC = os.path.join(fx, 'HD/source'), os.path.join(fork, 'HD/source')
+    unused, own = UNUSED_IMAGES[doom2_monsters.EPISODE], OWN_IMAGES.get(doom2_monsters.EPISODE, {})
+    sprites = w.between(('S_START', 'SS_START'), ('S_END', 'SS_END'))
+    src = open(os.path.join(FSRC, 'ImageList'), 'rb').read().decode('latin-1').replace('\r', '').split('\n')
+    out, i, n_img = [], 0, 0
+    section, kept = None, 0
+    while i < len(src):
+        s = src[i].strip()
+        if s.startswith(';') and '>>>' in s:
+            section, kept = s.split('>>>')[1].split('<<<')[0].strip(), 0
+        if s and not s.startswith(';') and not s.startswith('<') and i + 1 < len(src) and ':' in src[i + 1]:
+            kept += 1
+            if s.startswith(DROP_IMAGES) or (section in TRIM and kept > TRIM[section][1]):
+                i += 2
+                continue
+            n_img += 1
+            name, height = own.get(s, (None, 0))
+            png = name and os.path.join(os.path.dirname(wad_path), name + '.png')
+            if png and not os.path.exists(png):
+                png = os.path.join('Doom II', name + '.png')         # Episodes 2 and 3 read a built WAD
+            if png and os.path.exists(png):
+                out += [s, 'RLART:IMAGES/' + name]
+                open(os.path.join(ART, 'IMAGES', name), 'wb').write(own_image(png, height, rl))
+            else:
+                out += [s, 'RLART:IMAGES/' + EMPTY_IMAGE if s in unused else src[i + 1]]
+            dst = os.path.join(ART, 'IMAGES', s)
+            if s in REPLACE:
+                open(dst, 'wb').write(sprite_iff(sprites[REPLACE[s]], remap, rl))
+            else:                                   # keep the fork's Doom image
+                open(dst, 'wb').write(open(os.path.join(FART, 'IMAGES', s), 'rb').read())
+            if s == 'BAR1B0':
+                for n in BARREL_EXP:
+                    out += ['', n, 'RLART:IMAGES/' + n]
+                    open(os.path.join(ART, 'IMAGES', n), 'wb').write(sprite_iff(sprites[n], remap, rl))
+                    n_img += 1
+            i += 2
+            continue
+        out.append(src[i])
+        i += 1
+    while out and not out[-1].strip():
+        out.pop()
+    out += ['', ';', ';\t>>>   DOOM II   <<<', ';']
+    for tag, lumps in NEW_IMAGES:
+        for n in lumps:
+            out += ['', n, 'RLART:IMAGES/' + n]
+            open(os.path.join(ART, 'IMAGES', n), 'wb').write(sprite_iff(sprites[n], remap, rl))
+            n_img += 1
+    open(os.path.join(SRC, 'ImageList'), 'w', newline='\n').write('\n'.join(out) + '\n')
+    print(f'images: {n_img} in ImageList ({sum(len(x) for _, x in NEW_IMAGES)} new Doom II frames; '
+          f'replaced {REPLACE})')
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('wad')
     ap.add_argument('--fx', required=True)
     ap.add_argument('--fork', required=True)
     ap.add_argument('--maps', nargs='+', default=doom2_monsters.MAP_NAMES)
+    ap.add_argument('--images-only', action='store_true', help='the sprites, not the walls and flats')
     a = ap.parse_args()
     fx, fork = a.fx, a.fork
     ART = os.path.join(fx, 'HD2/REALITY2/ART')
@@ -226,6 +304,9 @@ def main():
     rl = ILBM.read(open(os.path.join(FART, 'BaseRGBReMap'), 'rb').read()).cmap
     pal = [tuple(w.by['PLAYPAL'][i * 3:i * 3 + 3]) for i in range(256)]
     remap = [H.nearest_slot(pal[c], rl) for c in range(256)]
+
+    if a.images_only:
+        return images(fx, fork, a.wad, w, remap, rl)
 
     # ---- walls -----------------------------------------------------------
     texs = H.textures(w)
@@ -348,46 +429,7 @@ def main():
     print(f'flats: {len(fl) // 4}')
 
     # ---- images ----------------------------------------------------------
-    sprites = w.between(('S_START', 'SS_START'), ('S_END', 'SS_END'))
-    src = open(os.path.join(FSRC, 'ImageList'), 'rb').read().decode('latin-1').replace('\r', '').split('\n')
-    out, i, n_img = [], 0, 0
-    section, kept = None, 0
-    while i < len(src):
-        s = src[i].strip()
-        if s.startswith(';') and '>>>' in s:
-            section, kept = s.split('>>>')[1].split('<<<')[0].strip(), 0
-        if s and not s.startswith(';') and not s.startswith('<') and i + 1 < len(src) and ':' in src[i + 1]:
-            kept += 1
-            if s.startswith(DROP_IMAGES) or (section in TRIM and kept > TRIM[section][1]):
-                i += 2
-                continue
-            out += [s, src[i + 1]]
-            n_img += 1
-            dst = os.path.join(ART, 'IMAGES', s)
-            if s in REPLACE:
-                open(dst, 'wb').write(sprite_iff(sprites[REPLACE[s]], remap, rl))
-            else:                                   # keep the fork's Doom image
-                open(dst, 'wb').write(open(os.path.join(FART, 'IMAGES', s), 'rb').read())
-            if s == 'BAR1B0':
-                for n in BARREL_EXP:
-                    out += ['', n, 'RLART:IMAGES/' + n]
-                    open(os.path.join(ART, 'IMAGES', n), 'wb').write(sprite_iff(sprites[n], remap, rl))
-                    n_img += 1
-            i += 2
-            continue
-        out.append(src[i])
-        i += 1
-    while out and not out[-1].strip():
-        out.pop()
-    out += ['', ';', ';\t>>>   DOOM II   <<<', ';']
-    for tag, lumps in NEW_IMAGES:
-        for n in lumps:
-            out += ['', n, 'RLART:IMAGES/' + n]
-            open(os.path.join(ART, 'IMAGES', n), 'wb').write(sprite_iff(sprites[n], remap, rl))
-            n_img += 1
-    open(os.path.join(SRC, 'ImageList'), 'w', newline='\n').write('\n'.join(out) + '\n')
-    print(f'images: {n_img} in ImageList ({sum(len(x) for _, x in NEW_IMAGES)} new Doom II frames; '
-          f'replaced {REPLACE})')
+    images(fx, fork, a.wad, w, remap, rl)
 
 
 if __name__ == '__main__':

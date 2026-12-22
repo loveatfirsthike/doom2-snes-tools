@@ -64,6 +64,7 @@ Each takes about 15 to 20 minutes. The ROMs appear as `build/doom2/DOOM2_E1.sfc`
 | `build_cart.sh 1 levels` | levels (`doom2_levels.py`, `doom2_light.py`) |
 | `build_cart.sh 1 update` | engine, cheat menu and levels |
 | `build_cart.sh 1 audio` | engine, music and sounds |
+| `build_cart.sh 1 refresh` | everything but the walls and the title/score art: engine, cheat menu, levels, music, sounds and sprites |
 
 Set `D2_ROM=build/doom2/test.sfc` in front to leave the previous ROM alone.
 

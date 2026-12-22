@@ -227,6 +227,34 @@ def make_scripts(fx):
         'Echo "@@CHEAT-ART-DONE"\nCD HD:source\nsmake rl\nList HD:compbi\n')
 
 
+def no_clip(fx):
+    """The flag next to God mode's (saved settings, copied to the GSU at the same places), and the player's move:
+    no line stops it; floor and ceiling are those of the sector it ends in. Items and trigger lines still work."""
+    import heretic_cheats_asm as ca
+    for name, anchor, text in (
+            ('rlram1.a', '_CheatGod\t\tds.w\t1\t\t; Heretic cheat: God Mode (-1 = on)\n',
+             '_CheatNoClip\t\tds.w\t1\t\t; Doom II cheat: walk through walls (-1 = on)\n'),
+            ('vars.a', '\tstz\t_CheatGod\t\t\t; Heretic cheat: God Mode off\n', '\tstz\t_CheatNoClip\n'),
+            ('vars.a', '\tsta\t>CheatGod\n', '\tlda\t>_CheatNoClip\n\tsta\t>CheatNoClip\n'),
+            ('rlplayer.a', '\tsta\t>CheatGod\n', '\tlda\t>_CheatNoClip\n\tsta\t>CheatNoClip\n'),
+            ('rlmove4.a', None, None)):
+        s = ca.Src(fx, name)
+        if anchor:
+            s.after(anchor, text, text)
+        else:
+            s.before(';\n;\t* * * * * * *       CHECK MOVEMENT AGAINST LINELIST ',
+                     '\tmove\tr0,(<CheatNoClip)\t\t; Doom II cheat: walk through walls?\n\tinc\tr0\n'
+                     '\tbne\t_RM4XY1900\n\tnop\n\tiwt\tr15,#<_RM4XY8200\t\t; Yes, no line stops the player\n\tnop\n'
+                     '_RM4XY1900\n', '_RM4XY1900\n')
+            s.before(';\n;\t>>>   ADD RLOBJECT TO NEW SECTOR   <<<\n',
+                     '\tmove\tr0,(<CheatNoClip)\t\t; Doom II cheat: walk through walls?\n\tinc\tr0\n'
+                     '\tbne\t_RM4XY9900\n\tnop\n\tfrom\trSector\t\t\t\t; Yes: the new sector\'s floor and ceiling\n'
+                     '\tumult\t#rlsdSize\n\tmove\tr1,#<(_RLSectorData+rlsdFloorHeight)\n\twith\tr1\n\tadd\tr0\n'
+                     '\tmove\tr2,#rloZ2\n\twith\tr2\n\tadd\trObj\n\tldw\t(r1)\n\tstw\t(r2)\n'
+                     '\tinc\tr1\n\tinc\tr1\n\tinc\tr2\n\tinc\tr2\n\tldw\t(r1)\n\tstw\t(r2)\n_RM4XY9900\n', '_RM4XY9900\n')
+        s.save()
+
+
 def patch_asm(fx, p, names):
     import heretic_cheats_asm as ca
     # the GSU copy of the God mode flag (Heretic anchors it after its inventory variable): in RAM7D,
@@ -234,8 +262,11 @@ def patch_asm(fx, p, names):
     r7 = ca.Src(fx, 'rlram7.a')
     r7.after(';<<< Doom II textab\n',
              'CheatGod\t\tds.w\t1\t\t; Doom II cheat: God Mode (copy of _CheatGod)\n', 'CheatGod\t')
+    r7.after('CheatGod\t\tds.w\t1\t\t; Doom II cheat: God Mode (copy of _CheatGod)\n',
+             'CheatNoClip\t\tds.w\t1\t\t; Doom II cheat: walk through walls (copy of _CheatNoClip)\n', 'CheatNoClip\t')
     r7.save()
     ca.patch(fx, p, names)
+    no_clip(fx)
     m = ca.Src(fx, 'rlmenus.a')
     for y in (78, 96, 114, 132):
         m.t = m.t.replace(f'\tdc.w\t\t_CheatGod,((3*32)+{p["toggle"]["GOD MODE: O"]}),({y}<<8)+43\n',
@@ -267,6 +298,18 @@ def patch_asm(fx, p, names):
         a = '_RLLMCBack\n\tlda\t#3\n'
         assert m.t.count(a) == 1
         m.t = m.t.replace(a, '_RLLMCBack\n\tlda\t#4\n')
+    # a sixth item without any text: walk through walls (no_clip); it stays in the menu and shows nothing
+    i = m.t.index('_RLCheatMenuData\n\tdc.l')
+    j = m.t.index(';\n\tdc.w\t0\t\t\t\t\t; MenuKeys Terminator', i)
+    if '_RLCMCNoClip' not in m.t[i:j]:
+        seg = m.t[i:j].replace('\tdc.b\t5\t\t\t\t\t; #Items', '\tdc.b\t6\t\t\t\t\t; #Items')
+        assert '\tdc.b\t6\t' in seg
+        m.t = m.t[:i] + seg + f'\tdc.w\t<(_RLCMCNoClip-1)\n\tdc.w\t\t0,0,(153<<8)+{x}\n' + m.t[j:]
+        a = ';\n;\t>>>   LEVEL SELECT MENU   <<<\n'
+        assert m.t.count(a) == 1
+        m.t = m.t.replace(a, ";\n;\t>>>   WALK THROUGH WALLS (no menu text)   <<<\n;\n\tmode\t'AX'\n_RLCMCNoClip\n"
+                          "\tlda\t>_CheatNoClip\n\teor\t#$ffff\n\tsta\t>_CheatNoClip\n"
+                          "\tclc\t\t\t\t\t; STAY IN MENU\n\trts\n" + a)
     # one column: no Left/Right column switch
     m.t = m.t.replace('\tdc.w\t(joyLEFT),<(_RLLMCColumn-1)\t\t; Other Column\n'
                       '\tdc.w\t(joyRIGHT),<(_RLLMCColumn-1)\n', '')
