@@ -85,7 +85,7 @@ def apu_image(blob, module):
         bfx = sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS['bfx'])
         bsn = sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS['bsn'])
         used = {ram[sm.w16(ram, bfx + 2 * e) + 1] for e in range(106) if e not in SPARE_EFFECTS}
-        spare = [sm.w16(ram, bfx + 2 * e) for e in SPARE_EFFECTS]
+        spare = [sm.w16(ram, bfx + 2 * e) for e in SPARE_EFFECTS] + [st]        # st: the dead sample's place
         for e in SPARE_EFFECTS + (54, 80):                   # (54, 80: the grunt's distance variants)
             struct.pack_into('<H', ram, bfx + 2 * e, sm.w16(ram, bfx)) if e in SPARE_EFFECTS else None
         for e in (54, 80):
@@ -94,9 +94,7 @@ def apu_image(blob, module):
             if c['wave'] == GRUNT_WAVE:
                 q = sm.w16(ram, bsn + 2 * c['bsn'])
                 ram[q:q + 2] = b'\x00\x7f'                    # full volume, no envelope
-            if c['bsn'] is None:                             # keeps the effect's own instrument
-                struct.pack_into('<HhBB', ram, sm.w16(ram, bfx + 2 * c['effect']) + 3, 60, NOTE, PRIORITY, 0xFF)
-            if c['wave'] in REUSED or c['bsn'] is None:
+            if c['wave'] in REUSED:
                 continue
             assert c['bsn'] not in used and spare, c
             struct.pack_into('<H', ram, bsn + 2 * c['bsn'], spare.pop(0))
@@ -119,9 +117,21 @@ def repack(base, modules, aliases):
         sm.pack_rl = greedy
 
 
+def check(out):
+    """Every streamed sound must play through an instrument that uses its own wave."""
+    O, ram = open(os.path.join(out, 'MUSIC_O'), 'rb').read(), sm.Blob.load(out).apu_image(0)[0]
+    bfx, bsn = (sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS[k]) for k in ('bfx', 'bsn'))
+    for e in range(len(O) // 6):
+        p = sm.w16(ram, bfx + 2 * e)
+        waves = {ram[sm.w16(ram, bsn + 2 * ram[p + 1 + 8 * k]) + 2] for k in range(ram[p])}
+        assert not O[6 * e] or waves == {O[6 * e]} or e in SPARE_EFFECTS, \
+            f'effect {e} streams wave {O[6 * e]} but its instrument plays {waves}'
+
+
 hm_repack = hm.repack
 hs.read_wad, hs.dmx, hs.fit_sound, sm.Blob.apu_image, hm.repack = read_wad, dmx, fit_sound, apu_image, repack
 if __name__ == '__main__':
     if '--out' not in sys.argv:
         sys.argv += ['--out', f'build/doom2/sfx_e{dm.EPISODE}']
     hs.main()
+    check(sys.argv[sys.argv.index('--out') + 1])

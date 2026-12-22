@@ -149,9 +149,9 @@ _CALLS = [
     # the plasma shot (the player's rifle and the Arachnotron) instead of the shared fireball launch. It takes
     # over Doom's Demon death (wave 30, effect 47), which this engine never plays, at the same size
     ('sxPlasmaLaunch', 'DSPLASMA', None, None, 47, 30, 28, 2541, 2541, 2541),
-    # the BFG, from the trigger on (rlweapons2.a wsBFG1): the chainsaw's idle sound is gone, its effect, wave
-    # and instrument are free
-    (None, 'DSBFG', None, None, 23, 9, None, 3321, 3321, 3321),
+    # the BFG, from the trigger on (rlweapons2.a wsBFG1): the chainsaw's idle sound is gone, its effect and wave
+    # are free. Not its instrument (7): the chainsaw's firing sound shares it, and that is the Super Shotgun's now
+    (None, 'DSBFG', None, None, 23, 9, 92, 3321, 3321, 3321),
 ]
 PLASMA_EFF, BFG_EFF, BFG_WAVE = 47, 23, 9
 CALLS = [dict(label=c[0], lump=c[1], monster=c[2], slot=c[3], effect=c[4], wave=c[5], bsn=c[6],
