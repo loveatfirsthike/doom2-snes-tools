@@ -1,0 +1,16 @@
+; Doom II test build, after doom2_art.job and the host steps (skyfix, objfix, sfx install, touches):
+; cut the shotgun and the Super Shotgun (chainsaw slot), the status-bar arms icons, compress the effect table, relink
+CD HD:source
+Execute setuprl
+CD RL:
+stack 20000
+RL:CUTTER/Cutter RL:CUT/CutListShotGun
+RL:CUTTER/Cutter RL:CUT/CutListChainSaw
+Echo "@@CUT-DONE"
+CD HD:source
+Execute RL:make/art/StatArms
+Echo "@@ARMS-DONE"
+xc -v -iRLDATA:MUSIC/MUSIC_O -oRLDATA:MUSIC/MUSIC_O.C
+Echo "@@SFX-XC-DONE"
+smake rl
+List HD:compbi

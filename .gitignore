@@ -1,0 +1,26 @@
+# ALLOW-LIST: everything is ignored unless listed below.
+# Never commit WADs, ROMs, PSX files, converted game data, emulators or Amiga system files.
+/*
+
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/CHANGES.md
+!/COMPROMISES.md
+!/CREDITS.md
+!/LICENSE
+!/tools/
+
+# never, even inside allowed folders
+*.wad
+*.WAD
+*.sfc
+*.smc
+*.rom
+*.adf
+*.zip
+*.pk3
+*.png
+*.o
+__pycache__/
+*.pyc

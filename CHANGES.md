@@ -1,0 +1,66 @@
+# What was changed for the SNES, and why
+
+The goal was all 30 regular Doom II maps on a real 1995 engine, and *fun* there. Each entry says what was
+done, why, and what the player gets from it. What had to give is in [COMPROMISES.md](COMPROMISES.md).
+
+## Cartridges and levels
+
+| Change | Why | What it does for the game |
+|---|---|---|
+| **Three cartridges**: *Episode 1: Star Base* (MAP01–11), *Episode 2: The City* (MAP12–20), *Episode 3: Return to Hell* (MAP21–30) | The Super FX 2 can read 2 MB, and Doom II needs about three times that | All 30 regular maps, split where Doom II's own story text screens fall |
+| **Seven large maps are split in two** (MAP13, 14, 15, 17, 19, 24, 29) | They exceed the engine's limits: 205 sectors, 1118 lines and 1056 vertexes per level | The maps stay whole instead of being trimmed. They are cut at natural choke points; keys, weapons and health carry over, with no score screen in between |
+| **Episodes 2 and 3 start fully equipped**: 200 health and armour, all weapons, a backpack, full ammo | In Doom II you would arrive at MAP12 and MAP21 with a full arsenal; separate cartridges can't carry one over | Each cartridge plays like the middle of the game, not a pistol start. Dying on the first map gives the same gear back |
+| **Episodes 2 and 3 use the PlayStation layouts and textures** (from PSX Doom CE); Episode 1 and MAP30 use the PC maps | The PlayStation maps use far fewer and smaller textures, but still look right | Rich-looking city and hell levels that fit. Maps the 1995 PlayStation game left out come from the fan-made *Lost Levels* |
+| **PC monster placement restored on the PlayStation maps** | The PlayStation versions swapped or dropped monsters, and had no Arch-viles | The monsters you remember, where you remember them |
+| **PlayStation maps relit** using the light of the PC map at the same spot, with a lift outdoors and a minimum level | PSX Doom stored very low light levels because it lit rooms with coloured light. On this engine that was nearly black | Streets and yards can be read at a glance; side rooms and closets are still moodier than the rest |
+
+## Map edits
+
+The engine has no running jump worth relying on: you fall sooner and steer less. Every spot that needed a
+perfect one now has a fair way across. No route was removed.
+
+| Map | Edit | Why |
+|---|---|---|
+| MAP01 | The secret rocket launcher's platform is lowered to step height, and every edge opens the secret | It had to be dropped onto from above |
+| MAP09 | The fast-rising stairs and a switch-raised step are there from the start | The engine lacks those two actions, and the PC route needs a running jump off moving stairs |
+| MAP11 | The ledge switch now also raises a **bridge** to the platform | The PC version is a long running jump |
+| MAP15 | The lava moat's floor is higher, so it can be waded | It was crossed by gliding off a ledge |
+| MAP17 | The trench between two rooms is now steps | Running jump |
+| MAP19 | The lake bed is higher, so the ledges can be stepped onto | Running jump |
+| Several | "Turbo" stairs are already raised | The engine has no 16-unit fast stairs |
+
+## Monsters, weapons and balance
+
+| Change | Why | What it does for the game |
+|---|---|---|
+| **Eight Doom II monsters added**: Chaingunner, Hell Knight, Revenant, Mancubus, Arachnotron, Pain Elemental, Arch-vile and the Icon of Sin | SNES Doom has none of them | It is Doom II, not Doom with new maps |
+| **Pain Elementals fire real Lost Souls**, then switch to soul-shaped projectiles when the level is crowded | The engine can only hold 100 moving objects | They stay dangerous and can't overflow the engine |
+| **Super Shotgun**, in the chainsaw's slot | The engine has eight weapon slots | Doom II's signature weapon, with its own sound and reload |
+| **Megasphere**, in the Computer Map's slot; every automap is fully revealed instead | One free item slot, two items | The better pickup stays, and nobody loses the map |
+| **Monsters notice you from 512 map units** (768 for the Cyberdemon and Spider Mastermind; the engine's own value is 1200) | Monsters always face you on this engine, so in Doom II's open maps the whole level opened fire at once | Fights happen one group at a time, at a distance where you can see who is shooting |
+| **Hits on the player do half damage** (damaging floors do not change) | Low frame rate and D-pad aiming make dodging much harder than on PC | Tough but fair |
+| **The Chaingunner fires shorter, weaker bursts** | At PC strength it could kill in one burst | A threat, not an ambush lottery |
+| **Falling accelerates the way it does on PC** | The original engine drops you at full speed at once | Running off a ledge takes you some distance again |
+| **PC-style Icon of Sin**: ride the pillar and put rockets into the brain | The PlayStation version of the fight was hard to read | The finale people expect |
+
+## Presentation
+
+| Change | Why | What it does for the game |
+|---|---|---|
+| **Doom II title, intermission, level names and status bar icons** | SNES Doom shows Doom's | Each cartridge names its episode on the title screen |
+| **Story text screens** after MAP06, MAP11, MAP20 and MAP30, with *D_READ_M* | Doom II's story lives there | Every cartridge ends with a proper ending |
+| **Cast call** after the last story screen of Episode 3 | It is Doom II's curtain call | Every monster, animated and shootable |
+| **Doom II's soundtrack and sounds** converted for the SNES sound driver | — | The right music on the right map |
+| **Cheat menu** in the pause menu: God Mode, health, all weapons, all keys, level select | It began as a testing tool | Try any level, or get past a hard one. SNES Doom has no saves or passwords, so level select is also the way back in |
+| **Every difficulty plays the whole cartridge** | SNES Doom ends early on the easy ones | Nobody is locked out of levels |
+
+## Under the hood
+
+| Change | Why | What it does |
+|---|---|---|
+| **Its own wall texture table for each level** | A wall stores its texture in one byte: 128 textures for the whole game | 128 textures for *each level*, and switches that visibly flip |
+| **Lookalike texture columns are stored once** | Episode 1 with all its textures was over 2 MB | Room for MAP09 without dropping a single texture |
+| **New actions**: crusher switches, light switches, the Icon's lift | The engine never needed them | MAP04, MAP06, MAP28 and MAP30 work as designed |
+| **Used-up doors and switches no longer block the ones behind them** | The engine always takes the first usable wall in reach, even a spent one. In MAP27 the opened blue door hid the skull switch behind it | The red key in MAP27 can be reached, as on PC |
+| **MKWALL in Python** (the wall and sprite packer) | The original takes hours in an emulated Amiga | Seconds, with byte-identical output |
+| **Automatic checks**: object limits, exits that can be reached, and a comparison of every converted level with its source | The original converter fails silently and leaves an old level in place | A broken level stops the build instead of reaching a player |

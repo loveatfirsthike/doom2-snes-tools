@@ -1,0 +1,8 @@
+; Doom II music + sfx (doom2_music.py / doom2_sfx.py --install): compress the effect table, relink
+CD HD:source
+Execute setuprl
+CD HD:source
+xc -v -iRLDATA:MUSIC/MUSIC_O -oRLDATA:MUSIC/MUSIC_O.C
+Echo "@@SFX-XC-DONE"
+smake rl
+List HD:compbi
