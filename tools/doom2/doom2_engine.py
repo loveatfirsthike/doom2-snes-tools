@@ -320,6 +320,7 @@ def pristine(fx, name):
 WAD = dm.WAD                  # this cartridge's WAD (env D2_EPISODE; MAP07 is in every one)
 SLOTS = [(int(x[1]), int(x[3])) for x in dm.MAP_SLOTS]   # (episode, mission) in use
 # Difficulty (the user's playtest, 2026-12-21: open maps + always-facing monsters = far harder than on PC)
+MAX_FLOORS = 56               # visible floors/ceilings per picture strip (stock 40)
 SIGHT_DISTANCE = 512          # monsters farther than this (map units) can't see the player
 BOSS_SIGHT_DISTANCE = 768     # ... Cyberdemon and Spider Mastermind, so they can't be sniped for free
 HALF_DAMAGE = True            # hits on the player do half damage (damaging floors keep theirs)
@@ -909,6 +910,9 @@ _RU2XYUsed
     s.t = s.t.replace('_RLTextureXLatTable\tds.b\t<(RLTextureXLatTableE-RLTextureXLatTable) ; TEXTURE->ALTTEXTURE\n',
                       f'_RLTextureXLatTable\tds.b\t256\t\t\t; TEXTURE->ALTTEXTURE ({MARK}: one slot\'s block)\n')
     assert f'_RLTextureXLatTable\tds.b\t256' in s.t
+    # Full lists (see the end of patch): room for more visible floors/ceilings than MaxRLVFloors (40)
+    s.sub('_RLFloors\t\tds.b\t(MaxRLVFloors*rlfdSize)\t\t; Floors/Ceilings\n',
+          f'_RLFloors\t\tds.b\t({MAX_FLOORS}*rlfdSize)\t\t; Floors/Ceilings ({MARK}: was 40)\n')
     out.append(s)
     s = pristine(fx, 'rlvsegs3.a')
     s.t = s.t.replace('\tmove\trRLWallsTable,#<(RLWallsTable)\t\t; RLWallsTable\n',
@@ -924,6 +928,39 @@ _RU2XYUsed
         '\tlda\t#^RLTextureXLatLevels\n\tsta\tTemp+2\n\tldy\t#0\n'
         '_RILTX\n\tlda\t[Temp],y\t\t\t; Level\'s switch translation\n\ttyx\n'
         '\tsta\t>_RLTextureXLatTable,x\n\tiny\n\tiny\n\tcpy\t#256\n\tbne\t_RILTX\n')
+    out.append(s)
+
+    # Full lists. Doom-FX never checks its two wall lists: with more than MaxRLVSegs (168) visible walls the
+    # list ran into the clip zones behind it, and an AREA/SEGS list past the end of cartridge RAM wrapped to
+    # $700000; the GSU then looped forever (MAP29B, MAP19B and MAP14B from some places). Both lists are
+    # filled nearest first, so stop adding when full: only the farthest walls are missing.
+    s = pristine(fx, 'rlbsp.a')
+    s.sub('\tmove\tr0,(<EMAREAS)\t\t\t; AREA Base\n',
+          '\tmove\tr0,(<EMAREAS)\t\t\t; AREA Base\n'
+          f'\tiwt\tr1,#$fe80\t\t\t; {MARK}: room for one more AREA (27 SEGS)?\n'
+          '\tfrom\tr1\n\tcmp\trAreaPtr\n\tbcc\t_RBN1900\t\t\t; No, leave it out\n\tnop\n')
+    s.sub('\tmove\tr15,r0\n\tinc\trAreaPtr\n',
+          '\tmove\tr15,r0\n\tinc\trAreaPtr\n'
+          f'_RBN1900\t\t\t\t\t; {MARK}: list full, back to the caller\n'
+          '\tdec\trBSPStack\n\tdec\trBSPStack\n\tto\tr15\n\tldw\t(rBSPStack)\n\tnop\n')
+    out.append(s)
+    s = pristine(fx, 'rlsegs4.a')
+    s.sub('_RLAddVSeg800\n',
+          '_RLAddVSeg800\n'
+          f'\tiwt\tr0,#<_RLVSegListE\t\t; {MARK}: VisibleSegmentList full?\n'
+          '\tsub\trVSeg\n\tdec\tr0\n\tbmi\t_RLAddVSeg900\t\t\t; Yes, stop here\n\tnop\n')
+    out.append(s)
+
+    # The floors/ceilings of each of the three picture strips: number 41 (MAP29B, from a few exact angles)
+    # overwrote the wall plots behind the list, and the GSU never came back. 56 now (3 KB of 14 KB free
+    # there used), and a full list leaves the farthest floor out.
+    s = pristine(fx, 'rltracef.a')
+    s.sub(';\n;\t>>>   CREATE A NEW FLOOR/CEILING   <<<\n;\n_RLAF4000\n\tmove\tr0,(<TRFloorsEnd)\t\t; Get Pointer to End of FloorsData\n',
+          f'_RLAF3900\t\t\t\t\t; {MARK}: list full, no floor/ceiling here\n'
+          '\tibt\trFloorCeilingPtr,#0\n\tjmp\tr11\n\tnop\n'
+          ';\n;\t>>>   CREATE A NEW FLOOR/CEILING   <<<\n;\n_RLAF4000\n\tmove\tr0,(<TRFloorsEnd)\t\t; Get Pointer to End of FloorsData\n'
+          f'\tiwt\tr1,#<_RLWalls\t\t\t; {MARK}: floors list full?\n'
+          '\tcmp\tr1\n\tbcs\t_RLAF3900\t\t\t; Yes\n\tnop\n')
     out.append(s)
 
     # RIPDOOM is not rebuilt (SAS/C 6.50 can't assemble it): doom2_objfix.py renumbers its output.

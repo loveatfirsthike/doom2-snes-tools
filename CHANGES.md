@@ -65,6 +65,9 @@ perfect one now has a fair way across. No route was removed.
 | **Lookalike texture columns are stored once** | Episode 1 with all its textures was over 2 MB | Room for MAP09 without dropping a single texture |
 | **New actions**: crusher switches, light switches, the Icon's lift | The engine never needed them | MAP04, MAP06, MAP28 and MAP30 work as designed |
 | **Used-up doors and switches no longer block the ones behind them** | The engine always takes the first usable wall in reach, even a spent one. In MAP27 the opened blue door hid the skull switch behind it | The red key in MAP27 can be reached, as on PC |
+| **The engine's lists of visible walls and floors have an end** | It never checked them. MAP29B and MAP19B show more walls than fit, and from some places the game froze. From a few exact angles MAP29B had too many floors as well | No more freezes. When a list is full, only the farthest piece is left out |
+| **Walls that almost touch are drawn in the right order** | Where two walls run a few units apart, the hidden one could be drawn first and leave a hole. In MAP29B it looked like a pillar that isn't there | The phantom pillar is gone |
+| **Touched-up art survives a rebuild** | Walls and sprites are converted again on every build | Edited pictures in `art_edits/` are used instead of the converted ones |
 | **Leftovers removed**: sprites a cartridge never places, the chainsaw's idle sound, the episode menu | Each cartridge is one episode, and the chainsaw is gone | About 10 KB per cartridge, which pays for the BFG's sound and the death cries |
 | **Tighter packing of the title, menu and status bar pictures** (Episode 3) | It is the fullest cartridge | About 650 bytes, with pixel-identical pictures |
 | **Tighter packing of the songs** and two of Doom's sounds that never played replaced | The cartridges are full | About 2 KB per cartridge, which pays for the new voices |

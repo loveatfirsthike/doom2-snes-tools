@@ -223,7 +223,21 @@ class Banks:
         raise SystemExit('MKWALL: out of bank space')
 
 
-def make(fx, kind, out_dir=None, list_file=None):
+def hand_edit(edits, sub, name, rows, w, h):
+    """The picture as touched up in the art editor (doom2-editor), or as it was."""
+    p = os.path.join(edits, sub, name + '.png')
+    if not os.path.exists(p):
+        return rows, False
+    from PIL import Image
+    im = Image.open(p)
+    if im.mode != 'P' or im.size != (w, h):
+        print(f'MKWALL: {p} left out: it must be a {w} x {h} picture saved by the art editor (is {im.size}, {im.mode})')
+        return rows, False
+    b = im.tobytes()
+    return [b[y * w:y * w + w] for y in range(h)], True
+
+
+def make(fx, kind, out_dir=None, list_file=None, edits=None):
     images = kind == 'images'
     src = os.path.join(fx, 'HD', 'source')
     lst = list_file or os.path.join(src, 'ImageList' if images else 'WallList')
@@ -241,9 +255,16 @@ def make(fx, kind, out_dir=None, list_file=None):
                 banks.old[b] = len(banks.data[b])
     table, data = bytearray(), bytearray()
     log = ['MKWALL 3.6 Make WALL/IMAGE Data (Python)', '']
-    tot_px = tot_used = 0
+    tot_px = tot_used = edited = 0
+    seen = {}
     for idx, (name, fname) in enumerate(entries):
         rows, w, h = load_picture(amiga_path(fx, fname))
+        if edits:
+            key = name.strip()
+            seen[key] = seen.get(key, 0) + 1            # a name used twice: NAME, NAME~2
+            rows, hit = hand_edit(edits, 'sprites' if images else 'walls',
+                                  key + (f'~{seen[key]}' if seen[key] > 1 else ''), rows, w, h)
+            edited += hit
         table += struct.pack('<H', len(data))
         data += bytes((h & 0xFF, (w if images else w - 1) & 0xFF))
         banks.stats = [0, 0, 0]
@@ -300,7 +321,8 @@ def make(fx, kind, out_dir=None, list_file=None):
     if not out_dir:
         os.utime(os.path.join(src, 'rlimages.a' if images else 'rlwalls.a'))
     open(os.path.join(out_dir or src, 'imgtext' if images else 'walltext'), 'w').write('\n'.join(log) + '\n')
-    print(f'{base}: {len(entries)} pictures, {tot_px} pixels, {tot_used} bytes used')
+    print(f'{base}: {len(entries)} pictures, {tot_px} pixels, {tot_used} bytes used'
+          + (f', {edited} hand-edited' if edits else ''))
 
 
 def main():
@@ -309,9 +331,10 @@ def main():
     ap.add_argument('--fx', required=True)
     ap.add_argument('--out')
     ap.add_argument('--list')
+    ap.add_argument('--edits', help='folder with walls/NAME.png, sprites/NAME.png from the art editor')
     a = ap.parse_args()
     for k in (('walls', 'images') if a.kind == 'both' else (a.kind,)):
-        make(a.fx, k, a.out, a.list)
+        make(a.fx, k, a.out, a.list, a.edits)
 
 
 if __name__ == '__main__':

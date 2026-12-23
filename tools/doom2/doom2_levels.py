@@ -124,6 +124,39 @@ MAP_FIXES = {
 }
 
 
+def order_cells(src, stats):
+    """BSP cells holding walls of two sectors (nearly parallel lines a few units apart, which the node
+    builder could not split): put each wall before the walls behind it. The engine draws a cell's walls in
+    list order, and a hidden one that comes first keeps the real wall off the screen (MAP29B, MAP19A)."""
+    verts = list(struct.iter_unpack('<hh', src['VERTEXES']))
+    segs = list(struct.iter_unpack('<6H', src['SEGS']))
+    lines = list(struct.iter_unpack('<7H', src['LINEDEFS']))
+
+    def sector(s):
+        return struct.unpack_from('<H', src['SIDEDEFS'], lines[s[3]][5 + s[4]] * 30 + 28)[0]
+
+    def behind(a, b):
+        """a and b face the same way and a lies behind b"""
+        (ax, ay), (ax2, ay2), (bx, by), (bx2, by2) = (verts[v] for v in (*a[:2], *b[:2]))
+        dx, dy = bx2 - bx, by2 - by
+        side = [(x - bx) * dy - (y - by) * dx for x, y in ((ax, ay), (ax2, ay2))]
+        return (ax2 - ax) * dx + (ay2 - ay) * dy > 0 and max(side) <= 0 and min(side) < 0
+
+    for count, first in struct.iter_unpack('<HH', src['SSECTORS']):
+        left = segs[first:first + count]
+        if len({sector(s) for s in left}) < 2:
+            continue
+        done = []
+        while left:
+            nxt = next((s for s in left if not any(behind(s, o) and not behind(o, s) for o in left)), left[0])
+            left.remove(nxt)
+            done.append(nxt)
+        if done != segs[first:first + count]:
+            segs[first:first + count] = done
+            stats['cells_reordered'][first] += 1
+    return dict(src, SEGS=b''.join(struct.pack('<6H', *s) for s in segs))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('wad')
@@ -139,7 +172,7 @@ def main():
         i = names.index(m)
         src = {n: d for n, d in lumps[i + 1:i + 11]}
         stats = collections.defaultdict(collections.Counter)
-        src = doom2_bridge.add_bridges(m, src, stats)
+        src = order_cells(doom2_bridge.add_bridges(m, src, stats), stats)
         th = bytearray()
         for j in range(0, len(src['THINGS']), 10):
             x, y, ang, t, fl = struct.unpack_from('<hhhHH', src['THINGS'], j)

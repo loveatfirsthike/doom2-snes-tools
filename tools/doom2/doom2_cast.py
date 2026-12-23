@@ -909,6 +909,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--fx', required=True)
     ap.add_argument('--preview')
+    ap.add_argument('--edits', default='art_edits/D3', help='touch-ups from the art editor')
     a = ap.parse_args()
     if not dm.ICON:
         print('cast call: not on this cartridge')
@@ -926,6 +927,7 @@ def main():
     for n in names:
         if n in number:
             rows, w, h = mkwall.load_picture(mkwall.amiga_path(fx, ents[number[n]][1]))
+            rows, _ = mkwall.hand_edit(a.edits, 'sprites', n, rows, w, h)
             pics[n] = np.array([list(r[:w]) for r in rows[:h]], np.uint8)
 
     # ---- frames

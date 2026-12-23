@@ -53,7 +53,7 @@ elif [ "$MODE" = levels ] || [ "$MODE" = update ] || [ "$MODE" = refresh ]; then
         py -I tools/doom2/doom2_music.py "$WAD" --out "build/doom2/music_e$D2_EPISODE" --install "$FX" | tail -3
         py -I tools/doom2/doom2_sfx.py "$WAD" --install "$FX" | tail -1
         py -I tools/doom2/doom2_art.py "$WAD" --fx "$FX" --fork "$FORK" --images-only
-        py -I tools/doom2/mkwall.py --fx "$FX" both
+        py -I tools/doom2/mkwall.py --fx "$FX" both --edits "art_edits/D$D2_EPISODE"
         touch "$FX/HD/source/musicdrv.a" "$FX/HD/source/MUSICDAT.A" "$FX/HD/source/rlsound.a" \
               "$FX/HD/source/rlwalls.a" "$FX/HD/source/rlimages.a" "$FX/HD/source/"rlwallimgdef*.a
     fi
@@ -78,7 +78,7 @@ else
     py -I tools/doom2/doom2_ssg.py "$WAD" --fx "$FX" --fork "$FORK"
     py -I tools/doom2/doom2_cast.py --fx "$FX"
     py -I tools/doom2/doom2_levels.py "$WAD" --fx "$FX"
-    py -I tools/doom2/mkwall.py --fx "$FX" both
+    py -I tools/doom2/mkwall.py --fx "$FX" both --edits "art_edits/D$D2_EPISODE"
     py tools/amiga/uae.py run "build/doom2/jobs/e${D2_EPISODE}_art.job" --tree "$FX" --timeout 3600 | tail -2
     ripped || exit 1
     grep -E "OBJECTS \(|@@RC=[^0]" amiga/Setup/job.log || true
