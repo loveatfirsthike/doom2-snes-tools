@@ -913,6 +913,8 @@ _RU2XYUsed
     # Full lists (see the end of patch): room for more visible floors/ceilings than MaxRLVFloors (40)
     s.sub('_RLFloors\t\tds.b\t(MaxRLVFloors*rlfdSize)\t\t; Floors/Ceilings\n',
           f'_RLFloors\t\tds.b\t({MAX_FLOORS}*rlfdSize)\t\t; Floors/Ceilings ({MARK}: was 40)\n')
+    s.sub('(MaxRLMPlats*rlptSize)\t\t; Platform Task Data\n',
+          f'(MaxRLMPlats*(rlptSize+2))\t; Platform Task Data ({MARK}: + the lift\'s starting height)\n')
     out.append(s)
     s = pristine(fx, 'rlvsegs3.a')
     s.t = s.t.replace('\tmove\trRLWallsTable,#<(RLWallsTable)\t\t; RLWallsTable\n',
@@ -961,6 +963,38 @@ _RU2XYUsed
           ';\n;\t>>>   CREATE A NEW FLOOR/CEILING   <<<\n;\n_RLAF4000\n\tmove\tr0,(<TRFloorsEnd)\t\t; Get Pointer to End of FloorsData\n'
           f'\tiwt\tr1,#<_RLWalls\t\t\t; {MARK}: floors list full?\n'
           '\tcmp\tr1\n\tbcs\t_RLAF3900\t\t\t; Yes\n\tnop\n')
+    out.append(s)
+
+    # Lifts whose floor a switch raises first (MAP23, MAP28, MAP29B): the lift data holds the floor's height at
+    # the start of the level, so such a lift came back up only that far and stayed down for good. It now
+    # returns to where it was used, if that is higher. And a lift with nowhere to go (its floor not raised yet)
+    # doesn't run: for 3 seconds it kept the floor busy, and the switch pressed then was used up for nothing.
+    s = pristine(fx, 'rlplats.a')
+    s.sub('\tadc\t#rlptSize\n', f'\tadc\t#rlptSize+2\t\t\t; {MARK}: + the lift\'s starting height\n')
+    s.sub('\tadd\t#rlptSize\n', f'\tadd\t#rlptSize+2\t\t\t; {MARK}\n')
+    assert s.t.count('rlptSize+2') == 3 == s.t.count('rlptSize'), 'rlplats.a: rlptSize'
+    out.append(s)
+    s = pristine(fx, 'rllifts.a')
+    s.sub('_RAPL500\n\tlink\t#4\n',
+          f'\tnop\t\t\t\t\t; {MARK}: a lift with nowhere to go?\n'
+          '\tfrom\trLiftData\n\tto\tr14\n\tadd\t#rlplsMinHeight\n'
+          '\tto\tr1\t\t\t\t; R1 = Minimum Floor Height\n\tgetb\n\tinc\tr14\n\twith\tr1\n\tgetbh\n\tinc\tr14\n'
+          '\tto\tr2\t\t\t\t; R2 = Maximum Floor Height\n\tgetb\n\tinc\tr14\n\twith\tr2\n\tgetbh\n'
+          '\tfrom\tr2\n\tcmp\tr1\n\tbne\t_RAPL500\t\t\t; No\n\tnop\n'
+          '\tfrom\trSectorData\n\tadd\t#rlsdFloorHeight\n\tldw\t(r0)\n\tcmp\tr1\n'
+          '\tbeq\t_RAPL800\t\t\t; Yes, and the floor is down there\n\tnop\n'
+          '_RAPL500\n\tlink\t#4\n')
+    s.sub('\tfrom\trSectorData\t\t\t; SECTORDATA\n\tstw\t(r6)\n',
+          '\tfrom\trSectorData\t\t\t; SECTORDATA\n\tstw\t(r6)\n'
+          f'\tinc\tr6\t\t\t\t; {MARK}: the height it starts from\n\tinc\tr6\n'
+          '\tfrom\trSectorData\n\tadd\t#rlsdFloorHeight\n\tldw\t(r0)\n\tstw\t(r6)\n')
+    a = '\tto\tr2\t\t\t\t; MAXIMUM FLOOR HEIGHT\n'
+    i = s.t.index(a)
+    old = s.t[i:s.t.index('\twith\tr2\n\tgetbh\n', i)] + '\twith\tr2\n\tgetbh\n'
+    s.sub(old, old +
+          f'\tdec\tr6\t\t\t\t; {MARK}: moving floor (rlpmMovement = 2)?\n\tdec\tr6\n\tbeq\t_TLR700\t\t\t\t; Yes\n\tnop\n'
+          '\tfrom\trTaskData\t\t\t; No, back to the height it started from, if higher\n\tto\tr1\n\tadd\t#rlptSize\n'
+          '\tto\tr1\n\tldw\t(r1)\n\tfrom\tr1\n\tcmp\tr2\n\tblt\t_TLR700\n\tnop\n\tmove\tr2,r1\n_TLR700\n')
     out.append(s)
 
     # RIPDOOM is not rebuilt (SAS/C 6.50 can't assemble it): doom2_objfix.py renumbers its output.

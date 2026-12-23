@@ -87,7 +87,11 @@ def apu_image(blob, module):
         used = {ram[sm.w16(ram, bfx + 2 * e) + 1] for e in range(106) if e not in SPARE_EFFECTS}
         spare = [sm.w16(ram, bfx + 2 * e) for e in SPARE_EFFECTS] + [st]        # st: the dead sample's place
         for e in SPARE_EFFECTS + (54, 80):                   # (54, 80: the grunt's distance variants)
-            struct.pack_into('<H', ram, bfx + 2 * e, sm.w16(ram, bfx)) if e in SPARE_EFFECTS else None
+            # an unused effect takes the grunt's record, but 7 (itemup3) shares itemup's: heretic_sfx writes the
+            # pickup sound's pitch there (it used to land in the grunt's record: the grunt played too fast)
+            struct.pack_into('<H', ram, bfx + 2 * e,
+                             sm.w16(ram, bfx + 2 * (hs.ITEMUP_EFFECTS[0] if e in hs.ITEMUP_EFFECTS else 0))
+                             ) if e in SPARE_EFFECTS else None
         for e in (54, 80):
             ram[sm.w16(ram, bfx + 2 * e) + 1] = 0            # off the grunt's wave until a call takes them
         for c in dm.CALLS:
@@ -119,13 +123,23 @@ def repack(base, modules, aliases):
 
 def check(out):
     """Every streamed sound must play through an instrument that uses its own wave."""
-    O, ram = open(os.path.join(out, 'MUSIC_O'), 'rb').read(), sm.Blob.load(out).apu_image(0)[0]
+    O, ram = open(os.path.join(out, 'MUSIC_O'), 'rb').read(), _image(sm.Blob.load(out), 0)[0]
     bfx, bsn = (sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS[k]) for k in ('bfx', 'bsn'))
     for e in range(len(O) // 6):
         p = sm.w16(ram, bfx + 2 * e)
         waves = {ram[sm.w16(ram, bsn + 2 * ram[p + 1 + 8 * k]) + 2] for k in range(ram[p])}
         assert not O[6 * e] or waves == {O[6 * e]} or e in SPARE_EFFECTS, \
             f'effect {e} streams wave {O[6 * e]} but its instrument plays {waves}'
+    # ... and all of Doom's other effects must be as they were
+    ram0 = _image(sm.Blob.load(hs.FORK_MUSIC), 0)[0]
+    ours = {c['effect'] for c in dm.CALLS} | {SAWFUL_EFF, 54, 80} | set(SPARE_EFFECTS) | set(hs.ITEMUP_EFFECTS)
+    new = {c['wave'] for c in dm.CALLS if c['wave'] in REUSED}
+    for e in range(106):
+        p, p0 = (sm.w16(r, bfx + 2 * e) for r in (ram, ram0))
+        q0 = sm.w16(ram0, bsn + 2 * ram0[p0 + 1])
+        if e not in ours and ram0[q0 + 2] not in new and ram0[q0 + 2] != IDLE_WAVE:
+            n = 1 + 8 * ram0[p0]
+            assert ram[p:p + n] == ram0[p0:p0 + n], f'effect {e} changed: {ram0[p0:p0 + n].hex()} -> {ram[p:p + n].hex()}'
 
 
 hm_repack = hm.repack
