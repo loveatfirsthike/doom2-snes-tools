@@ -69,6 +69,8 @@ perfect one now has a fair way across. No route was removed.
 | **Walls that almost touch are drawn in the right order** | Where two walls run a few units apart, the hidden one could be drawn first and leave a hole. In MAP29B it looked like a pillar that isn't there | The phantom pillar is gone |
 | **Touched-up art survives a rebuild** | Walls and sprites are converted again on every build | Edited pictures in `art_edits/` are used instead of the converted ones |
 | **Lifts come back to where they were used** | The engine always returned them to their height at the start of the level. Where a switch raises the lift first (MAP23, MAP28, MAP29B), it went down once and stayed there, which could trap the player | Those lifts work every time, as on PC |
+| **Barons of Hell fall down for good** | The engine's death table starts one picture too early, so SNES Doom never shows the corpse: the Baron freezes half-collapsed | The corpse is shown, as the source's own comments intend |
+| **Lost Souls explode when they die** | SNES Doom plays the sound named after the Lost Soul's death, but that recording is the player's own "oof" | The fireball explosion, as in PC Doom |
 | **Leftovers removed**: sprites a cartridge never places, the chainsaw's idle sound, the episode menu | Each cartridge is one episode, and the chainsaw is gone | About 10 KB per cartridge, which pays for the BFG's sound and the death cries |
 | **Tighter packing of the title, menu and status bar pictures** (Episode 3) | It is the fullest cartridge | About 650 bytes, with pixel-identical pictures |
 | **Tighter packing of the songs** and two of Doom's sounds that never played replaced | The cartridges are full | About 2 KB per cartridge, which pays for the new voices |

@@ -63,13 +63,13 @@ CAST = [
     ('DEMON', 'sgtsit', W(Z4('SARG'), 10, 3), [('SARGE1', 14, 'claw'), ('SARGF1', 14, None), ('SARGG1', 14, None)],
      'bgdth1', ['SARGI0', 'SARGK0', 'SARGL0', 'SARGN0']),
     ('LOST SOUL', None, W(['SKULA1', 'SKULB1'], 14, 4), [('SKULC1', 14, 'sklatk')] + W(['SKULD1', 'SKULC1'], 9, 3),
-     'skldth', ['SKULF0', 'SKULH0', 'SKULI0']),
+     'firxpl', ['SKULF0', 'SKULH0', 'SKULI0']),
     ('CACODEMON', 'cacsit', W(['HEADA1'], 40, 3), [('HEADB1', 9, None), ('HEADC1', 9, None), ('HEADD1', 14, 'firsht')],
      'cacdth', ['HEADH0', 'HEADJ0', 'HEADK0', 'HEADL0']),
     ('HELL KNIGHT', 'brssit', W(['BOS2A1C1', 'BOS2B1D1'], 14, 4), [('BOS2E1', 20, None), ('BOS2G1', 20, 'firsht')],
      'brsdth', ['BOS2I0', 'BOS2K0', 'BOS2O0']),
     ('BARON OF HELL', 'brssit', W(Z4('BOSS'), 14, 2), [('BOSSE1', 14, None), ('BOSSF1', 14, None), ('BOSSG1', 14, 'firsht')],
-     'brsdth', ['BOSSI0', 'BOSSJ0', 'BOSSK0', 'BOSSL0', 'BOSSM0']),
+     'brsdth', ['BOSSJ0', 'BOSSK0', 'BOSSL0', 'BOSSM0']),
     ('ARACHNOTRON', 'bspsit', W(['BSPIA1D1', 'BSPIC1F1'], 14, 4),
      [('BSPIG1', 24, None)] + [('BSPIH1', 7, 'plasma'), ('BSPIG1', 7, None)] * 3,
      'dmpain', ['BSPIJ0', 'BSPIL0', 'BSPIN0', 'BSPIP0']),
@@ -923,6 +923,9 @@ def main():
     missing = [n for n in names if n not in number]
     if missing:
         print('cast call: not on the cartridge, skipped:', missing)
+    # a sprite dropped to save space shows some other picture (UNUSED_IMAGES in doom2_art.py)
+    emptied = [n for n in names if n in number and ents[number[n]][1].strip() != 'RLART:IMAGES/' + n]
+    assert not emptied, f'cast call: no longer their own picture: {emptied}'
     pics = {}
     for n in names:
         if n in number:

@@ -546,6 +546,14 @@ def patch(fx):
     # Spider Mastermind death: no level end (retail E3M8; the E2M8 check it now shares is off, rlmobjects2.a)
     s.t = s.t.replace('\tdc.w\t<_RLMASpiderDemonDie\n', f'\tdc.w\t<_RLMACyberDemonDie\t\t; {MARK}: no level end\n')
     assert '<_RLMASpiderDemonDie\n' not in s.t
+    # Baron of Hell death: the table means frames J0-M0 (its comments say so), but it counted from I0 and never
+    # came to the corpse. (I0's picture is dropped: UNUSED_IMAGES in doom2_art.py)
+    for k, f in enumerate('JKLM'):
+        old = f'\tdc.b\t(inBaronOfHellDie+{k})\n'
+        new = f'\tdc.b\t(inBaronOfHellDie+{k + 1})\t\t; {MARK}: {f}0, was +{k}\n'
+        if new not in s.t:
+            assert s.t.count(old) == 1, old
+            s.t = s.t.replace(old, new)
     if dm.ICON:                                  # MAP30: dead monsters vanish; the Cyberdemon opens the booth
         s.t = s.t.replace('\tdc.w\t<_RLMAEnemyDie\n', '\tdc.w\t<_RLMAIconEnemyDie\n')
         s.t = s.t.replace('\tdc.w\t<_RLMACyberDemonDie\n', '\tdc.w\t<_RLMAIconCyberDie\n')
@@ -818,6 +826,10 @@ _RU2XYUsed
     out.append(s)
     s = ca.Src(fx, 'rlsound3.a')
     s.t = re.sub(r'^(sxMissileLaunch[ \t]*\n)sxPlasmaLaunch[ \t]*\n', r'\1', s.t, flags=re.M)   # its own sound (dm.CALLS)
+    # Lost Soul death: skldth is the same recording as noway (the player's grunt); PC Doom plays firxpl here
+    i_ = s.t.index('\nsxLostSoulDie\n')
+    j_ = s.t.index('skldth_eff\n' if 'skldth_eff\n' in s.t[i_:] else 'firxpl_eff\n', i_)
+    s.t = s.t[:i_] + s.t[i_:j_].replace('skldth', 'firxpl') + 'firxpl' + s.t[j_ + 6:]
     blk(s, 'calls', ';\n;\t>>>   PLATFORMS   <<<\n;\n', dm.sound_rows(), before=True)
     out.append(s)
     s = ca.Src(fx, 'rlsound.a')

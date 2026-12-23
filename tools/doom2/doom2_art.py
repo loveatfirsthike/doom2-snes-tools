@@ -53,11 +53,11 @@ TRIM = {
 }
 DROP_IMAGES = 'PLAY'     # the player's own sprites: multiplayer only; rlimages.i aliases them to the Zombieman
 # sprites no level of a cartridge places (checked against every level's things and the ROM bytes read while
-# playing them all): the slot shows EMPTY_IMAGE instead, which costs nothing. BOSSM0 is a fifth Baron death frame
-# the engine never shows (it stops at the fourth). TROOU0 is the 'dead Imp' decoration, not the Imp's own death.
-UNUSED_IMAGES = {1: ('POSSU0', 'TROOU0', 'BSKUA0', 'CBRAA0', 'ELECA0', 'FSKUA0', 'FSKUB0', 'BOSSM0'),
-                 2: ('TROOU0', 'ELECA0', 'SMITA0', 'POL4A0', 'BOSSM0'),
-                 3: ('TROOU0', 'COLUA0', 'ELECA0', 'TRE1A0', 'BOSSM0')}
+# playing them all): the slot shows EMPTY_IMAGE instead, which costs nothing. BOSSI0 is the first of five Baron
+# death frames; the engine shows the last four (see doom2_engine.py). TROOU0 is the 'dead Imp' decoration, not the Imp's own death.
+UNUSED_IMAGES = {1: ('POSSU0', 'TROOU0', 'BSKUA0', 'CBRAA0', 'ELECA0', 'FSKUA0', 'FSKUB0', 'BOSSI0'),
+                 2: ('TROOU0', 'ELECA0', 'SMITA0', 'POL4A0', 'BOSSI0'),
+                 3: ('TROOU0', 'COLUA0', 'ELECA0', 'TRE1A0', 'BOSSI0')}
 EMPTY_IMAGE = 'BON2B0'
 # a picture of your own (PNG with a see-through background, next to DOOM2.WAD) in an unused decoration's slot;
 # doom2_psx places the decoration. (name, height in the game: it costs about 25 bytes a line). Without the file the
