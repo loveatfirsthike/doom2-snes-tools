@@ -1,4 +1,4 @@
-"""Doom II maps -> level slots.
+"""Doom II maps -> level slots of the personal doom2-fx tree (never published).
 
 Writes doom2-fx/HD2/DOOM/1.666/WAD.DATA/LEVELS/<slot>/<lumps> for RIPDOOM:
   THINGS    Doom II-only things -> engine types (Super Shotgun -> shotgun slot, which is the
@@ -127,7 +127,8 @@ MAP_FIXES = {
 def order_cells(src, stats):
     """BSP cells holding walls of two sectors (nearly parallel lines a few units apart, which the node
     builder could not split): put each wall before the walls behind it. The engine draws a cell's walls in
-    list order, and a hidden one that comes first keeps the real wall off the screen (MAP29B, MAP19A)."""
+    list order, and a hidden one that comes first keeps the real wall off the screen (MAP29B). Only walls close
+    together: a cell's floor is its first wall's sector, so swapping distant walls broke MAP19A's floor."""
     verts = list(struct.iter_unpack('<hh', src['VERTEXES']))
     segs = list(struct.iter_unpack('<6H', src['SEGS']))
     lines = list(struct.iter_unpack('<7H', src['LINEDEFS']))
@@ -136,11 +137,12 @@ def order_cells(src, stats):
         return struct.unpack_from('<H', src['SIDEDEFS'], lines[s[3]][5 + s[4]] * 30 + 28)[0]
 
     def behind(a, b):
-        """a and b face the same way and a lies behind b"""
+        """a and b face the same way and a lies a few units behind b"""
         (ax, ay), (ax2, ay2), (bx, by), (bx2, by2) = (verts[v] for v in (*a[:2], *b[:2]))
         dx, dy = bx2 - bx, by2 - by
         side = [(x - bx) * dy - (y - by) * dx for x, y in ((ax, ay), (ax2, ay2))]
-        return (ax2 - ax) * dx + (ay2 - ay) * dy > 0 and max(side) <= 0 and min(side) < 0
+        return (ax2 - ax) * dx + (ay2 - ay) * dy > 0 and max(side) <= 0 and \
+            -16 * (dx * dx + dy * dy) ** .5 <= min(side) < 0
 
     for count, first in struct.iter_unpack('<HH', src['SSECTORS']):
         left = segs[first:first + count]
