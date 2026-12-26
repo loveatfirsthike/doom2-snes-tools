@@ -179,6 +179,52 @@ class Banks:
         self.old = [0] * 64
         self.stats = [0, 0, 0]                          # new, old, partial (per picture)
 
+    def store(self, strips):
+        """Same pictures as MKWALL's list order, but several KB smaller: strips inside others need no room, and the
+        rest are chained so that each one starts with the bytes the one before it ends with (longest overlaps
+        first: the greedy shortest common superstring)."""
+        blob, todo = b'|'.join(bytes(d) for d in self.data), []
+        for s in sorted(strips, key=lambda s: (-len(s), s)):
+            if s not in blob:
+                blob += s                       # (overlaps two strips now and then: find() stores those later)
+                todo.append(s)
+        n = len(todo)
+        after, before, end = [-1] * n, [-1] * n, list(range(n))     # end[k]: the other end of k's chain
+        for m in range(max(map(len, todo), default=1) - 1, 0, -1):
+            heads = {}
+            for k in range(n):
+                if before[k] < 0 and len(todo[k]) > m:
+                    heads.setdefault(todo[k][:m], []).append(k)
+            if not heads:
+                continue
+            for k in range(n):
+                if after[k] >= 0 or len(todo[k]) <= m:
+                    continue
+                row = heads.get(todo[k][-m:])
+                if not row:
+                    continue
+                c = next((c for c in reversed(row) if before[c] < 0 and end[k] != c), None)
+                if c is None:
+                    continue
+                after[k], before[c] = c, k
+                row.remove(c)
+                a, z = end[k], end[c]           # first of k's chain, last of c's
+                end[a], end[z] = z, a
+        b = 0
+        for k in (k for k in range(n) if before[k] < 0):
+            while k >= 0:
+                s = todo[k]
+                while True:
+                    d = self.data[b]
+                    m = next((m for m in range(min(len(s), len(d)), 0, -1) if d[len(d) - m:] == s[:m]), 0)
+                    if b not in UNUSABLE and len(d) - m + len(s) <= BANK_MAX:
+                        break
+                    b += 1
+                    if b == 64:
+                        raise SystemExit('MKWALL: out of bank space')
+                d += s[m:]
+                k = after[k]
+
     def find(self, strip):
         """FindWallImageStrip -> (bank, offset)."""
         L = len(strip)
@@ -255,8 +301,9 @@ def make(fx, kind, out_dir=None, list_file=None, edits=None):
                 banks.old[b] = len(banks.data[b])
     table, data = bytearray(), bytearray()
     log = ['MKWALL 3.6 Make WALL/IMAGE Data (Python)', '']
-    tot_px = tot_used = edited = 0
+    tot_px = edited = 0
     seen = {}
+    pics, counted = [], set()
     for idx, (name, fname) in enumerate(entries):
         rows, w, h = load_picture(amiga_path(fx, fname))
         if edits:
@@ -265,24 +312,27 @@ def make(fx, kind, out_dir=None, list_file=None, edits=None):
             rows, hit = hand_edit(edits, 'sprites' if images else 'walls',
                                   key + (f'~{seen[key]}' if seen[key] > 1 else ''), rows, w, h)
             edited += hit
+        cols = [bytes(rows[y][x] for y in range(h - 1, -1, -1)) for x in range(w)]
+        pics.append((idx, name, fname, w, h, [image_strip(c) if images else c if idx < 2 else wall_strip(c) for c in cols]))
+    # the sky first, column by column (it must stay in one piece); then everything else in the order that shares most
+    for p in pics:
+        if not images and p[0] < 2:
+            for s in p[5]:
+                banks.find(s)
+    banks.store({s for p in pics for s in p[5]})
+    tot_used = sum(len(d) for d in banks.data) - sum(banks.old)
+    for idx, name, fname, w, h, strips in pics:
         table += struct.pack('<H', len(data))
         data += bytes((h & 0xFF, (w if images else w - 1) & 0xFF))
         banks.stats = [0, 0, 0]
-        used0 = sum(len(d) for d in banks.data)
-        for x in range(w):
-            col = bytes(rows[y][x] for y in range(h - 1, -1, -1))
-            if images:
-                strip = image_strip(col)
-            else:
-                strip = col if idx < 2 else wall_strip(col)
+        for strip in strips:
             b, o = banks.find(strip)
             data += struct.pack('<HB', o | 0x8000, b)
-        used = sum(len(d) for d in banks.data) - used0
+        used = len(set(strips) - counted) and sum(map(len, set(strips) - counted))       # (before sharing parts)
+        counted |= set(strips)
         tot_px += w * h
-        tot_used += used
         log += [f'Processing {"Image" if images else " Wall"} #{idx:03d}  <{name}>', f'File PathName          <{fname}>',
                 f'Dimensions             ({w}X,{h}Y)',
-                f'{banks.stats[0]} New, {banks.stats[1]} Old, {banks.stats[2]} Partial',
                 f'{w * h} Pixels, {used} PixelsUsed, {used * 100 // (w * h)}%', '']
     log.append(f'TOTALS: {tot_px} Pixels, {tot_used} Pixels Used, {tot_used * 100 // max(1, tot_px)}%')
     # SaveWalls

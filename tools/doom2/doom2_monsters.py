@@ -48,11 +48,16 @@ CHAINGUNNER_THING = 65
 # comes from the copied projectile; states are shared unless 'die' differs from the original.
 PROJECTILES = {
     'RevMissile': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False,
-                       die='_RLMAProjectileDie', note='rocket look, no splash (Doom: 10-80, no splash)'),
+                       die='_RLMAProjectileDie', move=[(8, 'inRevFire+0')],
+                       note='no splash (Doom: 10-80, no splash)'),
+    # the other half of the Revenant's missiles: turns towards the player (_RLMARevHome)
+    'RevHoming': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False,
+                      die=None, die_like='REVMISSILE', move=[(4, 'inRevFire+0'), ('call', '_RLMARevHome')],
+                      note='homing'),
     'ManFireBall': dict(base='FireBall1', ot='otFireBall1', damage='((4<<8)|7)', fast=True,
-                        die=None, note='fast fireball (Doom: 8-64)'),
+                        die=None, move=[(8, 'inManFire+0')], birth='_RLEAMan', note='from an arm (Doom: 8-64)'),
     'SpiPlasma': dict(base='Plasma', ot='otPlasma', damage='((3<<8)|3)', fast=True,
-                      die=None, note='plasma bolt (Doom: 5-40, rapid fire)'),
+                      die=None, move=[(8, 'inSpiFire+0')], note='plasma bolt (Doom: 5-40, rapid fire)'),
     # the Pain Elemental's fallback when movable slots run low (SOUL_LIMIT): a fireball wearing the Lost
     # Soul's bite frames, the soul's bite damage and sounds; can't be shot down, doesn't steer
     'PESoulBall': dict(base='FireBall1', ot='otFireBall1', damage='((3<<8)|7)', fast=True,
@@ -61,28 +66,48 @@ PROJECTILES = {
                        die_frames=[(6, 'inLostSoulDie+0'), (6, 'inLostSoulDie+1'), (1, 'inLostSoulDie+2')],
                        sounds=('sxLostSoulFight', 'sxLostSoulDie')),
 }
+# Their pictures (one forward-facing frame each; the explosions stay the copied projectile's).
+SHOT_IMAGES = [('inRevFire', ['FATBA1']), ('inManFire', ['MANFA1']), ('inSpiFire', ['APLSB0'])]
+# The Arch-vile's fire: two poses drawn small (doom2_art.SMALL_FIRE: shown right in front of the eyes, so they fill
+# the view all the same), each with its mirror image, which shares the pixels and costs only a column list.
+FIRE_IMAGES = [('inVileFire', ['VFIRA0', 'VFIRA0M', 'VFIRB0', 'VFIRB0M'])]
+
+# Mancubus: arms this far from its middle; two fireballs at once unless this many projectiles / movable objects
+# exist already (then one, from each arm in turn)
+MAN_ARM, MAN_BUSY_SHOTS, MAN_BUSY_OBJECTS = 30, 12, 78
+MAN_SPREAD = 0x0800              # 11.25 degrees, Doom's FATSPREAD
+# Revenant: no missiles closer than this (it runs in to punch) ...
+REV_DEAD_ZONE = 196
+REV_THINK, REV_FIRE = 24, 110    # decides every REV_THINK/60 s; REV_FIRE/256 chance of a missile each time
+REV_PAIN = 20                    # flinches this long
+REV_ASLEEP = 24                  # looks for the player this often while asleep (the others: 90/60 s)
+# Arch-vile: frames (1/60 s) from raising its arms to the blast (Doom: 66 tics = 1.89 s), blast damage (Doom: 20 +
+# up to 70; halved on the player like every hit), speed upwards (8.8 units per 1/20 s: about 45 units high),
+# and how far before the eyes the two poses stand
+VILE_WINDUP, VILE_DAMAGE, VILE_LAUNCH, VILE_NEAR, VILE_FAR = 112, 86, 0x0B80, 20, 26
+VILE_FIRE_Z = 26                 # the fire's foot above the player's feet
 # Pain Elemental: real Lost Souls while fewer than SOUL_LIMIT movable objects exist, PESoulBall above it.
 # The engine refuses every birth (fireballs too) at MaxRLMObjects-8 = 92.
 SOUL_LIMIT = 86
 
 # frames: list of (group, [lumps]); group names become in<Name><Group> image tags
 MONSTERS = [
-    dict(name='Revenant', thing=66, health=300, pain=100, odd=40, odh=56, move='_RLMVTrooper',
-         close='((4<<8)|7)', far='0',
+    dict(name='Revenant', thing=66, health=300, pain=100, odd=40, odh=56, move='_RLMVDemon', rev=True, hold=28,
+         close='((6<<8)|7)', far='0',
          sounds=('sxTrooperAwake', 'sxTrooperFight', 'sxTrooperLaunch', 'sxTrooperDamage', 'sxTrooperDie'),
          frames=[('Walk', ['SKELA1D1', 'SKELC1F1']), ('Shoot', ['SKELJ1', 'SKELK1']), ('Hit', ['SKELL1']),
                  ('Die', ['SKELM0', 'SKELO0', 'SKELQ0'])],
          # punch when close, missile otherwise (Doom: separate melee/missile states)
-         attack=[(10, 'Shoot', 0, None), (10, 'Shoot', 1, ('dual', '_RLEAFight', 'RevMissile')),
+         attack=[(10, 'Shoot', 0, None), (10, 'Shoot', 1, ('dual', '_RLEAFight', 'Rev')),
                  (8, 'Shoot', 0, None)]),
-    dict(name='Mancubus', thing=67, die='Mancubus', health=600, pain=80, odd=96, odh=64, move='_RLMVSoldier',
+    dict(name='Mancubus', thing=67, die='Mancubus', health=600, pain=80, odd=96, odh=64, move='_RLMVSoldier', hold=86,
          close='0', far='0',
          sounds=('sxBaronOfHellAwake', '0', 'sxBaronOfHellLaunch', 'sxBaronOfHellDamage', 'sxBaronOfHellDie'),
          frames=[('Walk', ['FATTA1', 'FATTC1']), ('Shoot', ['FATTG1', 'FATTH1']), ('Hit', ['FATTJ1']),
                  ('Die', ['FATTK0', 'FATTM0', 'FATTO0', 'FATTT0'])],
-         # aim, then three volleys (Doom: 3 volleys of 2)
-         attack=[(20, 'Shoot', 0, None)] + [x for _ in range(3) for x in (
-             (10, 'Shoot', 1, ('shoot', 'ManFireBall')), (8, 'Shoot', 0, None))]),
+         # aim, then three volleys of two: one from each arm (_RLEAMan1-3)
+         attack=[(20, 'Shoot', 0, None)] + [x for v in (1, 2, 3) for x in (
+             (10, 'Shoot', 1, ('call', f'_RLEAMan{v}')), (12, 'Shoot', 0, None))]),
     dict(name='Arachnotron', thing=68, die='Arachnotron', health=500, pain=128, odd=128, odh=64, move='_RLMVTrooper',
          close='0', far='0',
          sounds=('sxSpiderDemonAwake', '0', 'sxPlasmaLaunch', 'sxSpiderDemonDamage', 'sxSpiderDemonDie'),
@@ -99,14 +124,15 @@ MONSTERS = [
          frames=[('Walk', ['PAINA1', 'PAINC1']), ('Shoot', ['PAIND1', 'PAINF1']), ('Hit', ['PAING1']),
                  ('Die', ['PAINH0', 'PAINJ0', 'PAINL0'])],
          attack=[(10, 'Shoot', 0, None), (8, 'Shoot', 1, ('shoot', 'PELostSoul')), (12, 'Shoot', 1, None)]),
-    # long wind-up, then fire damage that can't miss (_RLEAVileAttack); no resurrection, no fire sprite
+    # raises its arms, sets the player on fire for VILE_WINDUP and claps: the blast (_RLEAVileAttack) only comes
+    # if it still sees the player at that moment (aim: looked up every update). No resurrection.
     dict(name='ArchVile', thing=64, health=700, pain=10, odd=40, odh=56, move='_RLMVDemon',
-         close='0', far='((6<<8)|7)',
+         close='0', far='0', aim=VILE_WINDUP, hold=22,
          sounds=('sxBaronOfHellAwake', '0', 'sxFireBall7Die', 'sxBaronOfHellDamage', 'sxBaronOfHellDie'),
          frames=[('Walk', ['VILEA1D1', 'VILEC1F1']), ('Shoot', ['VILEH1', 'VILEN1']), ('Hit', ['VILEQ1']),
                  ('Die', ['VILER0', 'VILEV0', 'VILEZ0'])],
-         attack=[(16, 'Shoot', 0, None), (16, 'Shoot', 0, None), (16, 'Shoot', 1, None),
-                 (16, 'Shoot', 1, ('call', '_RLEAVileAttack')), (20, 'Shoot', 0, None)]),
+         # after the first entry: fire every update until the wind-up is over, then the clap
+         attack=[(14, 'Shoot', 0, None)], clap=[(22, 'Shoot', 1, ('call', '_RLEAVileAttack'))]),
     # the Baron's moves, sounds and claw/fireball attack with Doom II's own sprites; half the SNES Baron's
     # 1200 health (Doom: 500 vs 1000)
     dict(name='HellKnight', thing=69, health=600, pain=(64 * 256 // 100), odd=48, odh=56,
@@ -137,7 +163,7 @@ for k, m in enumerate(MONSTERS):
 # (engine label, sound lump, monster, slot in its sounds, effect number, wave, instrument, most bytes on
 # cartridges 1, 2, 3). Effect numbers are ones nothing plays: Doom's idle grunt (28 bgact) and
 # distance variants of player sounds. 3321 bytes = one stream buffer; 0 = no room, the shared sound stays.
-AWAKE, DIE = 0, 4
+AWAKE, PAIN, DIE = 0, 3, 4
 _CALLS = [
     ('sxArchVileAwake', 'DSVILSIT', 'ArchVile', AWAKE, 28, 11, 9, 3321, 3321, 3321),
     ('sxArachnotronAwake', 'DSBSPSIT', 'Arachnotron', AWAKE, 1, 70, 93, 3000, 3321, 2800),
@@ -152,6 +178,8 @@ _CALLS = [
     # the BFG, from the trigger on (rlweapons2.a wsBFG1): the chainsaw's idle sound is gone, its effect and wave
     # are free. Not its instrument (7): the chainsaw's firing sound shares it, and that is the Super Shotgun's now
     (None, 'DSBFG', None, None, 23, 9, 92, 3321, 3321, 3321),
+    # the Icon of Sin's scream when a rocket hits its brain (effect 11: skldth, a copy of another sound)
+    ('sxIconPain', 'DSBOSPN', 'IconBrain', PAIN, 11, 76, 91, 0, 0, 3321),
 ]
 PLASMA_EFF, BFG_EFF, BFG_WAVE = 47, 23, 9
 CALLS = [dict(label=c[0], lump=c[1], monster=c[2], slot=c[3], effect=c[4], wave=c[5], bsn=c[6],
@@ -180,7 +208,8 @@ CAST_HERO = [('inCastHeroWalk', ['PLAYA1', 'PLAYC1']), ('inCastHeroShoot', ['PLA
 
 def images():
     """(tag, lumps) in ImageList / rlimages.i order."""
-    return [(f"in{m['name']}{g}", lumps) for m in MONSTERS for g, lumps in m['frames']] + (CAST_HERO if ICON else [])
+    return [(f"in{m['name']}{g}", lumps) for m in MONSTERS for g, lumps in m['frames']] + (CAST_HERO if ICON else []) + \
+        SHOT_IMAGES + FIRE_IMAGES
 
 
 def see_through(rows):
@@ -237,7 +266,7 @@ def mod_structs():
               f"\tdc.w\t<sx{p['base']}Damage\n\tdc.w\t<sx{p['base']}Die\n\tdc.b\t{p['flags']}\n\tdc.b\t{p['ot']}\n")
     for name, p in PROJECTILES.items():
         b = p['base'].upper()
-        die = f"mos{name.upper()}_DIE" if p['die'] else f"mos{b}_DIE"
+        die = f"mos{name.upper()}_DIE" if p['die'] else f"mos{p.get('die_like', b)}_DIE"
         mv = name.upper() if 'move' in p else b
         snd = p.get('sounds', (f"sx{p['base']}Launch", f"sx{p['base']}Die"))
         flags = '(rlpfMovable|rlpfActive|rlpfProjectileFast)' if p['fast'] else '(rlpfMovable|rlpfActive)'
@@ -245,6 +274,9 @@ def mod_structs():
               f"\tdc.w\t0\n\tdc.w\t0\n\tdc.w\t<mos{mv}_MOVE\n\tdc.w\t<moa{mv}_MOVE\n\tdc.b\t0\n"
               f"\tdc.w\t<{die}\n\tdc.w\t0\n\tdc.w\t{p['damage']}\n\tdc.w\t<{snd[0]}\n"
               f"\tdc.w\t0\n\tdc.w\t0\n\tdc.w\t0\n\tdc.w\t<{snd[1]}\n\tdc.b\t{flags}\n\tdc.b\t{p['ot']}\n")
+    s += (f";\n;\t>>>   VILEFIRE ({MARK}: the Arch-vile's fire)   <<<\n;\nmodVileFire\n"
+          "\tdc.w\t0\n\tdc.w\t0\n\tdc.w\t<mosVILEFIRE\n\tdc.w\t<moaVILEFIRE\n\tdc.b\t0\n" + "\tdc.w\t0\n" * 8 +
+          "\tdc.b\t(rlpfMovable|rlpfActive)\n\tdc.b\totFireBall1\n")
     if ICON:
         s += icon.data(icon.map_info(_map(WAD, 'MAP30'))[0])
     return s
@@ -253,7 +285,7 @@ def mod_structs():
 def _anim(label, frames, loop):
     s = f"{label}\n"
     for tics, img in frames:
-        s += f"\tdc.b\t{tics}\n\tdc.b\t({img})\n"
+        s += f"\tdc.b\t$81\n\tdc.w\t<{img}\n" if tics == 'call' else f"\tdc.b\t{tics}\n\tdc.b\t({img})\n"
     return s + f"\tdc.b\t$80\n\tdc.w\t<{loop}\n"
 
 
@@ -270,15 +302,25 @@ def states():
         # (_RLMSEnemyAwake, as for Doom's soldiers, but without the soldiers' pause)
         own = any(c['monster'] == m['name'] and c['slot'] == AWAKE for c in CALLS)
         wake = f'mos{u}_AWAKE' if own else f'mos{u}_MOVE'
-        s += (f"mos{u}_SLEEP\n\tdc.w\t<_RLMSEnemySleep,<moa{u}_MOVE,<{wake}\nmos{u}_SLEEP0\n"
+        rev = m.get('rev')                       # the Revenant's own decisions (_RLMSD2Rev...)
+        s += (f"mos{u}_SLEEP\n\tdc.w\t<_RLMSEnemySleep,<moa{u}_MOVE,<{wake}\nmos{u}_SLEEP0\n" +
+              (f"\tdc.w\t<_RLMSD2Count\n\tdc.b\t{REV_ASLEEP}\n" if rev else '') +
               f"\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_SLEEP\n")
         s += _anim(f"moa{u}_SLEEP", [(6, f'{walk}+0'), (6, f'{walk}+1')], f"moa{u}_SLEEP") + '\n'
         s += f"{wake}\n\tdc.w\t<_RLMSEnemyAwake\n" if own else ''
-        s += (f"mos{u}_MOVE\n\tdc.w\t<_RLMSEnemyMove,<moa{u}_ATTACK,<mos{u}_ATTACK\n\tdc.w\t<_RLMSQEnemyMove\n"
-              f"\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_MOVE\n")
+        s += "\tdc.w\t<_RLMSD2RevNow\n" if rev else ''
+        s += (f"mos{u}_MOVE\n\tdc.w\t<{'_RLMSD2Rev' if rev else '_RLMSEnemyMove'},<moa{u}_ATTACK,<mos{u}_ATTACK\n"
+              f"\tdc.w\t<_RLMSQEnemyMove\n\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_MOVE\n")
         s += _anim(f"moa{u}_MOVE", [(8, f'{walk}+0'), (8, f'{walk}+1')], f"moa{u}_MOVE") + '\n'
-        s += (f"mos{u}_ATTACK\n\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSQEnemyTarget\n"
-              f"\tdc.w\t<_RLMSState,<mos{u}_MOVE\nmoa{u}_ATTACK\n")
+        aim = m.get('aim')
+        s += (f"mos{u}_ATTACK\n" + (f"\tdc.w\t<_RLMSD2Count\n\tdc.b\t{aim}\n\tdc.w\t<_RLMSD2Aim\n"
+                                    f"\tdc.w\t<_RLMSEnemyAnimState,<moa{u}_CLAP,<mos{u}_CLAP\nmos{u}_CLAP\n" if aim else '') +
+              (f"\tdc.w\t<_RLMSD2Count\n\tdc.b\t{m['hold']}\n" if 'hold' in m else '') +
+              f"\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSQEnemyTarget\n\tdc.w\t<_RLMSState,<mos{u}_MOVE\n")
+        if aim:
+            s += (f"moa{u}_CLAP\n\tdc.b\t$81\n\tdc.w\t<_RLMAQEnemyAttack,<{m['clap'][0][3][1]}\n"
+                  f"\tdc.b\t{m['clap'][0][0]}\n\tdc.b\t({tag(m, 'Shoot')}+1)\n\tdc.b\t$80\n\tdc.w\t<moa{u}_MOVE\n")
+        s += f"moa{u}_ATTACK\n"
         for tics, g, k, act in m['attack']:
             img = f"{tag(m, g)}+{k}"
             if act is None:
@@ -289,22 +331,35 @@ def states():
             else:
                 call = act[1] if act[0] == 'call' else f'_RLEALaunch{act[1]}'
                 s += f"\tdc.b\t$81\n\tdc.w\t<_RLMAQEnemyAttack,<{call}\n\tdc.b\t{tics}\n\tdc.b\t({img})\n"
-        s += f"\tdc.b\t$80\n\tdc.w\t<moa{u}_MOVE\n\n"
-        s += (f"mos{u}_DAMAGE\n\tdc.w\t<_RLMSEnemyDamage,<moa{u}_DAMAGE,<moa{u}_DIE\n\tdc.w\t<_RLMSWait\n"
-              f"\tdc.w\t<_RLMSState,<mos{u}_MOVE\n")
-        s += _anim(f"moa{u}_DAMAGE", [(20, f"{tag(m, 'Hit')}+0")], f"moa{u}_MOVE")
+        if aim:                                  # the fire: a new one every update
+            s += (f"moa{u}_FIRE\n\tdc.b\t$81\n\tdc.w\t<_RLMAQEnemyAttack,<_RLEAVileFire\n\tdc.b\t2\n"
+                  f"\tdc.b\t({tag(m, 'Shoot')}+0)\n")
+        s += f"\tdc.b\t$80\n\tdc.w\t<moa{u}_{'FIRE' if aim else 'MOVE'}\n\n"
+        # the Revenant hits back with a missile as soon as the pain ends, at any distance
+        s += (f"mos{u}_DAMAGE\n\tdc.w\t<_RLMSEnemyDamage,<moa{u}_DAMAGE,<moa{u}_DIE\n" +
+              (f"\tdc.w\t<_RLMSD2Count\n\tdc.b\t{REV_PAIN}\n\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSQEnemyTarget\n"
+               f"\tdc.w\t<_RLMSEnemyAnimState,<moa{u}_REVENGE,<mos{u}_ATTACK\n"
+               f"moa{u}_REVENGE\n\tdc.b\t6\n\tdc.b\t({tag(m, 'Shoot')}+0)\n\tdc.b\t$81\n"
+               f"\tdc.w\t<_RLMAQEnemyAttack,<_RLEALaunchRev\n\tdc.b\t14\n\tdc.b\t({tag(m, 'Shoot')}+1)\n"
+               f"\tdc.b\t$80\n\tdc.w\t<moa{u}_MOVE\n" if rev else
+               f"\tdc.w\t<_RLMSWait\n\tdc.w\t<_RLMSState,<mos{u}_MOVE\n"))
+        s += _anim(f"moa{u}_DAMAGE", [(REV_PAIN if rev else 20, f"{tag(m, 'Hit')}+0")], f"moa{u}_MOVE")
         die = dict(m['frames'])['Die']
         s += f"moa{u}_DIE\n"
         for k in range(len(die) - 1):
             s += f"\tdc.b\t8\n\tdc.b\t({tag(m, 'Die')}+{k})\n"
         s += (f"\tdc.b\t$81\n\tdc.w\t<{m.get('die_routine', '_RLMA' + m.get('die', PLAIN_DIE) + 'Die')}\n\tdc.b\t1\n"
               f"\tdc.b\t({tag(m, 'Die')}+{len(die) - 1})\n\n")
+    s += f";\n;\t>>>   ARCH-VILE FIRE ({MARK})   <<<\n;\nmosVILEFIRE\n\tdc.w\t<_RLMSHalt\n"
+    # lives for one update (the birth routine picks the pose); the next one is born as it goes
+    s += ("moaVILEFIRE\n\tdc.b\t1\n\tdc.b\t(inVileFire+0)\n\tdc.b\t$81\n\tdc.w\t<_RLMAProjectileDie\n\tdc.b\t1\n"
+          "\tdc.b\t(inVileFire+0)\n\n")
     for name, p in PROJECTILES.items():
         n, b = name.upper(), p['base'].upper()
         if 'move' in p:
             s += (f";\n;\t>>>   {n} MOVE ({MARK})   <<<\n;\nmos{n}_MOVE\n\tdc.w\t<_RLMSQProjectileMove\n"
                   f"\tdc.w\t<_RLMSState,<mos{n}_MOVE\n")
-            s += _anim(f"moa{n}_MOVE", [(tc, f'{im}') for tc, im in p['move']], f"moa{n}_MOVE") + '\n'
+            s += _anim(f"moa{n}_MOVE", p['move'], f"moa{n}_MOVE") + '\n'
         if not p['die']:
             continue
         s += (f";\n;\t>>>   {n} DIE ({MARK})   <<<\n;\nmos{n}_DIE\n\tdc.w\t<_RLMSProjectileDamage,<moa{n}_DIE\n"
@@ -327,17 +382,114 @@ BASE_DIE_FRAMES = {
 
 def launchers():
     s = ''.join(f";\n;\t>>>   LAUNCH {n.upper()} AT TARGET ({MARK})   <<<\n;\n_RLEALaunch{n}\n"
-                f"\tmove\tr0,#<mod{n}\n\tiwt\tr15,#<_RLEALaunchFireBall\n\tnop\n" for n in PROJECTILES)
+                f"\tmove\tr0,#<mod{n}\n\tiwt\tr15,#<_RLEALaunchFireBall\n\tnop\n"
+                for n, p in PROJECTILES.items() if 'birth' not in p)
     # PELostSoul: a real soul while fewer than SOUL_LIMIT movable objects exist, else the PESoulBall
     s += ''.join(f";\n;\t>>>   BIRTH {n.upper()} NEXT TO THE ENEMY ({MARK})   <<<\n;\n_RLEALaunch{n}\n"
                  f"\tmove\tr0,(<RLNumMObjs)\t\t; Too many MObjs for a soul?\n\tiwt\tr1,#{SOUL_LIMIT}\n"
                  f"\tcmp\tr1\n\tbge\t_RLEALaunchPESoulBall\t; Yes: spit a soul-shaped fireball\n\tnop\n"
                  f"\tmove\tr0,#<mod{n}\n\tiwt\tr1,#<_RLEBirthMonster\n\tiwt\tr15,#<_RLEAQEnemyBirth\n\tnop\n"
                  for n in SPAWNERS)
-    # Arch-vile: _RLEAShoot without its miss chances (label added in _RLEAShoot by doom2_engine.py)
-    s += (f";\n;\t>>>   ARCH-VILE FIRE: HITS IF THE ATTACK HAPPENS ({MARK})   <<<\n;\n_RLEAVileAttack\n"
-          "\tiwt\tr15,#<_RLEAShootHit\n\tnop\n")
     return s
+
+
+# Revenant, Mancubus and Arch-vile attacks, called with r12 = the monster (rlenemies5.a's registers: r11 = attack
+# list pointer, kept in ENEnemy; an attack without a target in sight never gets here)
+ATTACK_CODE = f''';
+;	>>>   REVENANT: PLAIN OR HOMING MISSILE, HALF AND HALF ({MARK})   <<<
+;
+_RLEALaunchRev
+	move	r0,#^RandomTable
+	romb
+	move	r0,#<RandomNumI
+	to	r14
+	ldb	(r0)
+	move	r0,r14
+	inc	r0
+	sbk
+	getb
+	lsr
+	bcs	_RLEALaunchRevMissile
+	nop
+	iwt	r15,#<_RLEALaunchRevHoming
+	nop
+;
+;	>>>   MANCUBUS: A FIREBALL FROM EACH ARM ({MARK})   <<<
+;
+;	One comes straight at the target, the other goes wide; the third volley passes on both sides.
+;	Each arm/aim has its own birth routine (_RLEBirthMan..).
+;
+_RLEAMan1
+	iwt	r1,#<_RLEBirthManLA
+	iwt	r2,#<_RLEBirthManRO
+	bra	_RLEAMan
+	nop
+_RLEAMan2
+	iwt	r1,#<_RLEBirthManRA
+	iwt	r2,#<_RLEBirthManLO
+	bra	_RLEAMan
+	nop
+_RLEAMan3
+	iwt	r1,#<_RLEBirthManLP
+	iwt	r2,#<_RLEBirthManRP
+_RLEAMan
+	move	r4,(<ENBirthsPtr)
+	move	r0,(<RLNumPObjs)		; Many Projectiles in the air?
+	iwt	r3,#{MAN_BUSY_SHOTS}
+	cmp	r3
+	bge	_RLEAMan5			; Yes, One Arm at a Time
+	nop
+	move	r0,(<RLNumMObjs)
+	iwt	r3,#{MAN_BUSY_OBJECTS}
+	cmp	r3
+	bge	_RLEAMan5
+	nop
+	iwt	r0,#<(_RLEnemyBirths+(6*6))	; BirthList filling up?
+	sub	r4
+	bmi	_RLEAMan5
+	nop
+	iwt	r0,#<modManFireBall
+	stw	(r4)
+	inc	r4
+	inc	r4
+	from	rObj
+	stw	(r4)
+	inc	r4
+	inc	r4
+	from	r2
+	stw	(r4)
+	inc	r4
+	inc	r4
+	move	(<ENBirthsPtr),r4
+_RLEAMan5
+	iwt	r0,#<modManFireBall
+	iwt	r15,#<_RLEAQEnemyBirth
+	nop
+;
+;	>>>   ARCH-VILE: FIRE IN FRONT OF THE PLAYER ({MARK})   <<<
+;
+_RLEAVileFire
+	iwt	r0,#<modVileFire
+	iwt	r1,#<_RLEBirthVileFire
+	iwt	r15,#<_RLEAQEnemyBirth
+	nop
+;
+;	>>>   ARCH-VILE: BLAST THE PLAYER INTO THE AIR ({MARK})   <<<
+;
+_RLEAVileAttack
+	move	r0,#rloTObj
+	add	rObj
+	to	rTObj
+	ldw	(r0)
+	iwt	r4,#{VILE_DAMAGE}
+	link	#4
+	iwt	r15,#<_RLDamageObject
+	nop
+	iwt	r0,#-{VILE_LAUNCH}
+	move	(<PlayerFall),r0
+	iwt	r15,#<_RLEAShoot2
+	nop
+'''
 
 
 PLAIN_DIE = 'IconEnemy' if ICON else 'Enemy'     # end of a death animation (no corpses on MAP30)
@@ -347,42 +499,499 @@ def birth_code():
     """_RLEBirthMonster, placed at the end of rlenemies5.a (doom2_engine) so it doesn't push the
     launchers' short branches out of range."""
     s = ''
-    # birth routine for monsters. The engine's _RLEBirthEnemy puts the child on the parent's XY, where a
-    # solid child and parent block each other for good, so (like Doom's A_PainShootSkull, 74 units ahead)
-    # the child goes min(74, TDistance/2) units along the parent's angle (the angle to its target, which it
-    # sees, so the spot is on a clear sight line), and its sector comes from the BSP (_RLGetXYSector).
-    # Registers (rlenemies6.a's names are local there): X r7, Y r8, parent r10, rObj r12; r1-r6, r11, r13, r14 are free here.
+    # The engine's _RLEBirthEnemy puts the child on the parent's XY, where a solid child and parent block each
+    # other for good, so (like Doom's A_PainShootSkull, 74 units ahead) a soul goes min(74, TDistance/2) units along
+    # the parent's angle (the angle to its target, which it sees, so the spot is on a clear sight line), and its
+    # sector comes from the BSP (_RLGetXYSector). The same code moves the Mancubus' fireballs to its arms.
+    # Registers (rlenemies6.a's names are local there): parent r10, rObj r12.
     # Clears only the X/Y velocity: rloVZ/rloVXY/rloZF are projectile fields that overlay a monster's
     # rloHealth/rloTObj/rloTDistance (birth sets those itself).
-    s += (f";\n;\t>>>   BIRTH A MONSTER AHEAD OF THE ENEMY ({MARK})   <<<\n;\n_RLEBirthMonster\n"
-          "\tmove\tr3,#rloVX\n\twith\tr3\n\tadd\trObj\n\tsub\tr0\n\tstw\t(r3)\t\t\t\t; Velocity X\n"
-          "\tinc\tr3\n\tinc\tr3\n\tstw\t(r3)\t\t\t\t; Velocity Y\n"
-          # r6 = step*2 = min(148, TDistance) (fmult halves it)
-          "\tmove\tr0,#rloTDistance\n\tadd\tr10\n\tldw\t(r0)\n\tiwt\tr6,#148\n\tcmp\tr6\n"
-          "\tbge\t_RLEBM100\n\tnop\n\tmove\tr6,r0\n_RLEBM100\n"
-          # r1 = sine table offset of the parent's angle
-          "\tibt\tr0,#^SinTable\n\tromb\n\tmove\tr0,#rloAngle\n\tadd\tr10\n\tldw\t(r0)\n"
-          "\tlsr\n\tlsr\n\tlsr\n\tlsr\n\tlsr\n\tto\tr1\n\tbic\t#1\n"
-          # rY = parentY + step*sin
-          "\tiwt\tr0,#<SinTable\n\tto\tr14\n\tadd\tr1\n\tgetb\n\tinc\tr14\n\tgetbh\n\tfmult\n"
-          "\tmove\tr2,#(rloY+2)\n\twith\tr2\n\tadd\tr10\n\tto\tr8\n\tldw\t(r2)\n\twith\tr8\n\tadd\tr0\n"
-          # rX = parentX + step*cos
-          "\tiwt\tr0,#<CosTable\n\tto\tr14\n\tadd\tr1\n\tgetb\n\tinc\tr14\n\tgetbh\n\tfmult\n"
-          "\tmove\tr2,#(rloX+2)\n\twith\tr2\n\tadd\tr10\n\tto\tr7\n\tldw\t(r2)\n\twith\tr7\n\tadd\tr0\n"
-          # X, Y (fractions 0), Z = parentZ+28, angle = parent's
-          "\tfrom\trObj\n\tto\tr2\n\tadd\t#rloX\n\tsub\tr0\n\tstw\t(r2)\n\tinc\tr2\n\tinc\tr2\n"
-          "\tfrom\tr7\n\tstw\t(r2)\n\tinc\tr2\n\tinc\tr2\n\tstw\t(r2)\n\tinc\tr2\n\tinc\tr2\n"
-          "\tfrom\tr8\n\tstw\t(r2)\n\tinc\tr2\n\tinc\tr2\n"
-          "\tmove\tr0,#rloZ\n\tadd\tr10\n\tldw\t(r0)\n\tmove\tr1,#(56/2)\n\tadd\tr1\n\tstw\t(r2)\n"
-          "\tmove\tr0,#rloAngle\n\tadd\tr10\n\tldw\t(r0)\n\tmove\tr1,#rloAngle\n\twith\tr1\n\tadd\trObj\n\tstw\t(r1)\n"
-          # sector of the new spot (r7/r8 in, r6 out)
-          "\tlink\t#4\n\tiwt\tr15,#<_RLGetXYSector\n\tnop\n"
-          "\tmove\tr0,#rloSector\n\tadd\trObj\n\tfrom\tr6\n\tstb\t(r0)\n"
-          "\tiwt\tr15,#<_RLEB5000\t\t\t; Finish Birthing MObj\n\tnop\n")
+    s += ATTACK_CODE + BIRTH_CODE
     if ICON:
         s += icon.attack_code(len(icon.map_info(_map(WAD, 'MAP30'))[0]))
     return s
 
+
+BIRTH_CODE = f''';
+;	>>>   BIRTH A MONSTER AHEAD OF THE ENEMY ({MARK})   <<<
+;
+_RLEBirthMonster
+	move	r3,#rloVX
+	with	r3
+	add	rObj
+	sub	r0
+	stw	(r3)				; Velocity X
+	inc	r3
+	inc	r3
+	stw	(r3)				; Velocity Y
+	move	r0,#rloTDistance		; r6 = Distance*2 = min(148,TDistance)
+	add	r10
+	ldw	(r0)
+	iwt	r6,#148
+	cmp	r6
+	bge	_RLEBM100
+	nop
+	move	r6,r0
+_RLEBM100
+	move	r3,#rloAngle			; Ahead
+	with	r3
+	add	r10
+	to	r3
+	ldw	(r3)
+	move	r5,r3
+_RLEBMFinish
+	ibt	r13,#(56/2)
+	link	#4
+	iwt	r15,#<_RLEBMPlace
+	nop
+	link	#4
+	iwt	r15,#<_RLGetXYSector
+	nop
+	move	r0,#rloSector
+	add	rObj
+	from	r6
+	stb	(r0)
+	iwt	r15,#<_RLEB5000			; Finish Birthing MObj
+	nop
+;
+;	>>>   PLACE THE CHILD: r10 = From, r3 = Direction, r6 = Distance*2, r13 = Height, r5 = Its Angle   <<<
+;
+_RLEBMPlace
+	ibt	r0,#^SinTable
+	romb
+	from	r3
+	lsr
+	lsr
+	lsr
+	lsr
+	lsr
+	to	r1
+	bic	#1
+	iwt	r0,#<SinTable
+	to	r14
+	add	r1
+	getb
+	inc	r14
+	getbh
+	fmult
+	move	r2,#(rloY+2)
+	with	r2
+	add	r10
+	to	r8
+	ldw	(r2)
+	with	r8
+	add	r0
+	iwt	r0,#<CosTable
+	to	r14
+	add	r1
+	getb
+	inc	r14
+	getbh
+	fmult
+	move	r2,#(rloX+2)
+	with	r2
+	add	r10
+	to	r7
+	ldw	(r2)
+	with	r7
+	add	r0
+	from	rObj
+	to	r2
+	add	#rloX
+	sub	r0
+	stw	(r2)
+	inc	r2
+	inc	r2
+	from	r7
+	stw	(r2)
+	inc	r2
+	inc	r2
+	stw	(r2)
+	inc	r2
+	inc	r2
+	from	r8
+	stw	(r2)
+	inc	r2
+	inc	r2
+	move	r0,#rloZ
+	add	r10
+	ldw	(r0)
+	add	r13
+	stw	(r2)
+	move	r1,#rloAngle
+	with	r1
+	add	rObj
+	from	r5
+	stw	(r1)
+	jmp	r11
+	nop
+;
+;	>>>   MANCUBUS FIREBALLS: LEFT/RIGHT ARM, AIMED/OUTWARD/PARALLEL ({MARK})   <<<
+;
+;	r3 = 1: Left Arm, 2: Aimed at the Target, 4: Outward
+;
+_RLEBirthManLA
+	ibt	r3,#(1+2)
+	bra	_RLEBirthMan
+	nop
+_RLEBirthManRA
+	ibt	r3,#2
+	bra	_RLEBirthMan
+	nop
+_RLEBirthManLO
+	ibt	r3,#(1+4)
+	bra	_RLEBirthMan
+	nop
+_RLEBirthManRO
+	ibt	r3,#4
+	bra	_RLEBirthMan
+	nop
+_RLEBirthManLP
+	ibt	r3,#1
+	bra	_RLEBirthMan
+	nop
+_RLEBirthManRP
+	ibt	r3,#0
+_RLEBirthMan
+	move	(<ENRadiusPtr),r3		; (free during births)
+	iwt	r15,#<_RLEBirthFireBall
+	nop
+;
+;	>>>   A CHILD WAS PUT ON ITS PARENT: MANCUBUS FIREBALLS MOVE TO AN ARM ({MARK})   <<<
+;
+_RLEBirthDone
+	move	r0,#rloMData
+	add	rObj
+	ldw	(r0)
+	iwt	r1,#<modManFireBall
+	sub	r1
+	beq	_RLEBD100
+	nop
+	iwt	r15,#<_RLEB5000
+	nop
+_RLEBD100
+	move	r4,(<ENRadiusPtr)
+	move	r3,#rloAngle			; r5 = Angle to the Target
+	with	r3
+	add	r10
+	to	r5
+	ldw	(r3)
+	ibt	r2,#0				; r2 = Turn, for the Left Arm
+	from	r4
+	and	#2
+	beq	_RLEBD400
+	nop
+	move	r0,#rloTDistance		; Aimed: -MAN_ARM/Distance
+	add	r10
+	to	r1
+	ldw	(r0)
+	iwt	r0,#64				; (at least 64 away)
+	cmp	r1
+	blt	_RLEBD200
+	nop
+	move	r1,r0
+_RLEBD200
+	iwt	r0,#{round(MAN_ARM * 32768 / 3.14159265 / 128)}
+_RLEBD300
+	dec	r2
+	sub	r1
+	bpl	_RLEBD300
+	nop
+	with	r2				; *128
+	swap
+	with	r2
+	asr
+	bra	_RLEBD500
+	nop
+_RLEBD400
+	from	r4
+	and	#4
+	beq	_RLEBD500
+	nop
+	iwt	r2,#{MAN_SPREAD}
+_RLEBD500
+	iwt	r3,#$4000
+	from	r4
+	and	#1
+	bne	_RLEBD600
+	nop
+	with	r2				; Right Arm
+	not
+	inc	r2
+	iwt	r3,#$c000
+_RLEBD600
+	with	r3				; Direction of the Arm
+	add	r5
+	with	r5				; Flight Angle
+	add	r2
+	ibt	r6,#({MAN_ARM}*2)
+	iwt	r15,#<_RLEBMFinish
+	nop
+;
+;	>>>   ARCH-VILE FIRE: BEFORE THE PLAYER'S EYES, NOT THE ENEMY'S ({MARK})   <<<
+;
+_RLEBirthVileFire
+	move	r10,(<MPPlayerObject)
+	move	r0,#<RandomNumI			; Pose and Distance
+	ldb	(r0)
+	to	r2
+	and	#3
+	iwt	r0,#inVileFire
+	add	r2
+	move	r1,#rloImage
+	with	r1
+	add	rObj
+	stb	(r1)
+	ibt	r6,#({VILE_NEAR}*2)
+	from	r2
+	and	#2
+	beq	_RLEBV200
+	nop
+	ibt	r6,#({VILE_FAR}*2)
+_RLEBV200
+	move	r3,#rloAngle
+	with	r3
+	add	r10
+	to	r3
+	ldw	(r3)
+	ibt	r13,#{VILE_FIRE_Z}
+	link	#4
+	iwt	r15,#<_RLEBMPlace
+	nop
+	move	r0,#rloVX			; The Player is still to move this update: where to?
+	add	r10
+	to	r1
+	ldw	(r0)
+	inc	r0
+	inc	r0
+	to	r2
+	ldw	(r0)
+	with	r1
+	hib
+	with	r1
+	sex
+	with	r2
+	hib
+	with	r2
+	sex
+	from	rObj
+	to	r3
+	add	#(rloX+2)
+	from	r7
+	add	r1
+	stw	(r3)
+	with	r3
+	add	#4
+	from	r8
+	add	r2
+	stw	(r3)
+	move	r0,#rloSector			; The Player's Sector: always in view
+	add	r10
+	to	r6
+	ldb	(r0)
+	move	r0,#rloSector
+	add	rObj
+	from	r6
+	stb	(r0)
+	link	#4
+	iwt	r15,#<_RLAddSectorObject
+	nop
+	iwt	r15,#<_RLEB6000			; No Birth Sound (the engine has no check for 'none')
+	nop
+'''
+
+
+# ---- state machine additions (rlmobjects.a: r6 = StateCount, r4 = random number, r7 = target list, r9 = frames since
+# the last update, r12 = the monster, r14 = state pointer; return to r11 with r0 = 0 (go on) or 1 (stop here))
+STATE_CODE = f''';
+;	>>>   SET THE STATE COUNTER (byte)   <<<
+;
+_RLMSD2Count
+	to	rStateCount
+	getb
+	inc	r14
+	jmp	r11
+	sub	r0				; GO STATE
+;
+;	>>>   KEEP LOOKING AT THE TARGET UNTIL THE COUNTER EXPIRES   <<<
+;
+_RLMSD2Aim
+	move	r0,#<(_RLEnemyTargetsE-2)	; Targetting List Full?
+	sub	rEnemyTargets
+	beq	_RLMSD2Aim2
+	nop
+	from	rObj
+	stw	(rEnemyTargets)
+	inc	rEnemyTargets
+	inc	rEnemyTargets
+_RLMSD2Aim2
+	with	rStateCount
+	sub	rFPSCount
+	bpl	_RLMSD2Aim4
+	nop
+	jmp	r11
+	sub	r0				; GO STATE
+_RLMSD2Aim4
+	move	r0,#1				; STOP STATE, This Code Again
+	dec	r14
+	jmp	r11
+	dec	r14
+;
+;	>>>   REVENANT: PUNCH, RUN IN OR FIRE?   <<<
+;
+_RLMSD2RevNow
+	inc	r14				; (skips _RLMSD2Rev's address)
+	inc	r14
+	ibt	rRandomNum,#0			; Just woke up: fire if far enough
+_RLMSD2Rev
+	move	r1,#rloTObj			; Has Enemy Acquired Target?
+	with	r1
+	add	rObj
+	ldw	(r1)
+	moves	r0,r0
+	beq	_RLMSD2Rev4			; No
+	inc	r1
+	inc	r1
+	ldw	(r1)				; Distance
+	move	r2,#edFightDistance
+	cmp	r2
+	blt	_RLMSD2Rev2			; Punch
+	nop
+	iwt	r2,#{REV_DEAD_ZONE}
+	cmp	r2
+	blt	_RLMSD2Rev4			; Run In
+	nop
+	iwt	r0,#{REV_FIRE}
+	sub	rRandomNum
+	blt	_RLMSD2Rev4
+	nop
+_RLMSD2Rev2
+	iwt	r15,#<_RLMSEnemyAnimState
+	nop
+_RLMSD2Rev4
+	move	rStateCount,#{REV_THINK}
+	with	r14				; Skip past Attack Data
+	add	#4
+	jmp	r11
+	sub	r0				; GO STATE
+'''
+
+# animation call (rlmobjects2.a: r5 = count underflow (0 here), r6 = animation counter, r9 = frames since the last
+# update, r12 = the missile, r14 = animation pointer; ROM bank of _MObjData)
+HOME_CODE = f''';
+;	>>>   REVENANT'S HOMING MISSILE: TURN TOWARDS THE PLAYER ({MARK})   <<<
+;
+;	127 degrees a second (Doom: 148); the speed follows rloAngle (_RLMoveObject3)
+;
+_RLMARevHome
+	move	r3,r14				; Save AnimState Pointer
+	ibt	r0,#^SinTable
+	romb
+	move	r1,(<MPPlayerObject)
+	with	r1
+	add	#(rloX+2)
+	from	rObj
+	to	r2
+	add	#(rloX+2)
+	to	r4
+	ldw	(r2)
+	ldw	(r1)
+	to	r5				; r5 = Delta X
+	sub	r4
+	with	r1
+	add	#4
+	with	r2
+	add	#4
+	to	r4
+	ldw	(r2)
+	ldw	(r1)
+	to	r4				; r4 = Delta Y
+	sub	r4
+	inc	r1				; Z Velocity = 16*(Player's Middle - Z)
+	inc	r1
+	inc	r2
+	inc	r2
+	to	r6
+	ldw	(r2)
+	ldw	(r1)
+	sub	r6
+	ibt	r6,#(odhPlayer/2)
+	add	r6
+	add	r0
+	add	r0
+	add	r0
+	add	r0
+	move	r1,#(rloVZ-rloZ)
+	with	r1
+	add	r2
+	stw	(r1)
+	with	r2				; Angle
+	add	#(rloAngle-rloZ)
+	ldw	(r2)
+	lsr
+	lsr
+	lsr
+	lsr
+	lsr
+	to	r1
+	bic	#1
+	iwt	r0,#<CosTable
+	to	r14
+	add	r1
+	to	r6
+	getb
+	inc	r14
+	with	r6
+	getbh
+	from	r4
+	to	r4
+	fmult					; Cosine*DeltaY
+	iwt	r0,#<SinTable
+	to	r14
+	add	r1
+	to	r6
+	getb
+	inc	r14
+	with	r6
+	getbh
+	from	r5
+	fmult					; Sine*DeltaX
+	from	r4
+	to	r4
+	sub	r0				; > 0: The Player is to the Left
+	from	rFPSCount			; Turn = Frames*384
+	swap
+	to	r1
+	lsr
+	with	r1
+	add	r0
+	with	r4
+	add	#6
+	bmi	_RLMARH200
+	nop
+	from	r4
+	sub	#13
+	bmi	_RLMARH300			; Straight Ahead
+	nop
+	ldw	(r2)
+	add	r1
+	bra	_RLMARH300
+	sbk
+_RLMARH200
+	ldw	(r2)
+	sub	r1
+	sbk
+_RLMARH300
+	ibt	r0,#^_MObjData
+	romb
+	move	r14,r3				; Restore AnimState Pointer
+	move	r6,#rloAnimCount
+	with	r6
+	add	rObj
+	ibt	r5,#0				; No AnimCount Underflow
+	jmp	r11
+	nop
+'''
 
 # ---- MAP07 (slot E1M7): Doom's A_BossDeath ----------------------------------------------------------
 # All Mancubi dead -> tag 666 floors lower to the lowest neighbour; all Arachnotrons dead -> tag 667 floors
@@ -454,7 +1063,7 @@ def boss_trigger(wad):
            "\tmove\t(<ENTObj),rMObjPtr\n\tmove\t(<ENRadiusPtr),rRadiusDamages\n"
            "\tmove\t(<ENEnemy),rObj\n\tmove\t(<ENBirthsPtr),rEnemyAttacks\n"
            "\tmove\tr15,r3\t\t\t\t; Trigger (jmp only takes r8-r13)\n\tnop\n"
-           f"_RLMAD2Die\n\tiwt\tr15,#<_RLMA{PLAIN_DIE}Die\n\tnop\n")
+           f"_RLMAD2Die\n\tiwt\tr15,#<_RLMA{PLAIN_DIE}Die\n\tnop\n" + HOME_CODE)
     for name, (counts, moves) in boss_moves(wad).items():
         assert counts[0] and moves, (name, counts, moves)
         c12, c3, c45 = counts[0], counts[2], counts[3]

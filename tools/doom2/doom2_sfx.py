@@ -34,13 +34,16 @@ LOUD_WAVE = 14                       # brssit: the calls get the Baron's loudnes
 SPARE_EFFECTS = (2, 7, 10, 22, 67, 93)     # never played either: their records hold the new instruments
 NOTE, PRIORITY = 300, 160
 TAIL_DB = -30                        # a call ends where it stays this far below its peak
+# long and low: lump -> (seconds kept, fade at the end, lowest rate). DSBOSPN lasts 3.9 s, the end ever quieter;
+# 95 % of it lies below 1500 Hz
+LONG = {'DSBOSPN': (2.0, 0.4, 2900)}
 
 calls = {c['lump']: c for c in dm.CALLS}
 hs.WAVES = {c['wave']: c['lump'] for c in dm.CALLS if c['wave'] in REUSED}     # Doom's other waves stay
 hs.STREAMED = hs.STREAMED + [((SAWFUL_EFF,), 4, 'DSDSHTGN')] + [
     ((c['effect'],), c['wave'], c['lump']) for c in dm.CALLS if c['wave'] not in REUSED]
 _read, _dmx, _fit, _image = hs.read_wad, hs.dmx, hs.fit_sound, sm.Blob.apu_image
-lump_of, playing = {}, [None]
+lump_of, playing, MIN_HZ = {}, [None], hs.MIN_HZ
 
 
 def read_wad(path):
@@ -64,9 +67,14 @@ def fit_sound(pcm, src_hz, max_blocks, ref_rms):
         env = np.array([np.abs(pcm[i:i + n]).max() for i in range(0, len(pcm), n)])
         end = (np.nonzero(env > env.max() * 10 ** (TAIL_DB / 20))[0][-1] + 1) * n
         pcm = pcm[:end].copy()
-        f = min(len(pcm), src_hz // 20)
+        secs, fade, hs.MIN_HZ = LONG.get(playing[0], (99, 0.05, MIN_HZ))
+        pcm = pcm[:int(secs * src_hz)]
+        f = min(len(pcm), int(src_hz * fade))
         pcm[-f:] *= np.linspace(1, 0, f)
-    return _fit(pcm, src_hz, max_blocks, ref_rms)
+    try:
+        return _fit(pcm, src_hz, max_blocks, ref_rms)
+    finally:
+        hs.MIN_HZ = MIN_HZ
 
 
 loud = [None, None]                  # calls, plasma shot
@@ -85,7 +93,7 @@ def apu_image(blob, module):
         bfx = sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS['bfx'])
         bsn = sm.w16(ram, sm.ARRAYBASE + sm.ARRAYS['bsn'])
         used = {ram[sm.w16(ram, bfx + 2 * e) + 1] for e in range(106) if e not in SPARE_EFFECTS}
-        spare = [sm.w16(ram, bfx + 2 * e) for e in SPARE_EFFECTS] + [st]        # st: the dead sample's place
+        spare = [sm.w16(ram, bfx + 2 * e) for e in SPARE_EFFECTS] + [st, st + 6]        # st: the dead sample's place
         for e in SPARE_EFFECTS + (54, 80):                   # (54, 80: the grunt's distance variants)
             # an unused effect takes the grunt's record, but 7 (itemup3) shares itemup's: heretic_sfx writes the
             # pickup sound's pitch there (it used to land in the grunt's record: the grunt played too fast)

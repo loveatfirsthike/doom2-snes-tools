@@ -28,7 +28,9 @@ Linden's renderer stays as he wrote it.
 
 | Compromise | Why |
 |---|---|
-| **Arch-viles don't raise the dead, and their fire isn't shown** | The engine has nothing like resurrection, and there was no sprite space left for the fire. Their attack still hits |
+| **Arch-viles don't raise the dead** | The engine has nothing like resurrection |
+| **The Icon's brain is covered by a flat texture** | Doom II covers the opening with a see-through one, which the engine can't draw |
+| **The Icon's backwards greeting is a scream instead** | Five seconds of speech take 9 KB; Episode 3 has about 3 KB left, in small pieces |
 | **Pain Elementals release no Lost Souls when they die** | Moving-object limit |
 | **Fast doors and lifts move at normal speed** | The engine knows one speed |
 | **A few fast doors open without their key** (types 99 and 134–136) | The engine has no keyed version of them |

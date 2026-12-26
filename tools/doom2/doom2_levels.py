@@ -1,4 +1,4 @@
-"""Doom II maps -> level slots of the personal doom2-fx tree (never published).
+"""Doom II maps -> level slots.
 
 Writes doom2-fx/HD2/DOOM/1.666/WAD.DATA/LEVELS/<slot>/<lumps> for RIPDOOM:
   THINGS    Doom II-only things -> engine types (Super Shotgun -> shotgun slot, which is the
@@ -159,6 +159,11 @@ def order_cells(src, stats):
     return dict(src, SEGS=b''.join(struct.pack('<6H', *s) for s in segs))
 
 
+# things left out: map -> (x, y, type). MAP08: a second invulnerability sphere in the Cyberdemon and Baron room, which
+# Doom II has on the easy and medium skills only; the room is known for its one invulnerability and one soul sphere.
+THING_DROPS = {'MAP08': {(1952, 1888, 2022)}}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('wad')
@@ -178,6 +183,9 @@ def main():
         th = bytearray()
         for j in range(0, len(src['THINGS']), 10):
             x, y, ang, t, fl = struct.unpack_from('<hhhHH', src['THINGS'], j)
+            if (x, y, t) in THING_DROPS.get(m, ()):
+                stats['left_out'][t] += 1
+                continue
             t2 = D2_THINGS.get(t, t)
             if t2 is None or (t2 not in RIPDOOM_THINGS and t2 not in NEW_MONSTERS):
                 stats['dropped'][t] += 1

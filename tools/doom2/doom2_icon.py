@@ -1,15 +1,17 @@
 """MAP30, the Icon of Sin (Episode 3 cartridge only).
 
-  Brain    WAD thing 88 (BossBrain) becomes a movable target that never moves, just behind the slot in the
-           Icon's face (doom2_psx moves it there). The engine's projectiles are as tall as the player (56) and
-           can't enter the 32-high slot, so the brain's radius reaches out to the face: rockets burst on it
-           there. Objects block at any height, so it can only be hit while the player stands up on the
-           platform (GATE_Z), as in Doom II. It wears the skull-on-a-pole image (the hidden head is left out).
-           About three rockets kill it; then explosions run over the face and the level (and game) ends.
+  Brain    WAD thing 88 (BossBrain) becomes an object that never moves and that nothing can hit: not solid and no
+           target, so blasts, the BFG and the aiming help pass it by. It stands behind the slot in the Icon's face,
+           which doom2_psx closes with the brain texture (line BRAIN_LINE). A rocket that hits that wall level
+           with the slot (HIT_LOW to HIT_HIGH) hurts the brain (_RLPMIcon in rlprojectiles.a). Rockets fly level,
+           so the shot has to be timed during the lift's ride, as in Doom II. The brain wears the
+           skull-on-a-pole image (the hidden head is left out).
   Spawner  the brain's animation loop calls _RLMAIconSpawn every SPAWN_TICS (easy skills: every other time)
            once the player has teleported into the arena. A random spot of the WAD's BossTargets (things 87)
            that no solid object occupies gets a flash, the teleport sound and a random monster.
            Doom's flying cube is left out.
+  Voice    Doom II's own scream (DSBOSPN) when the brain is hit, and once when the player comes out of the teleporter:
+           Doom II plays John Romero's backwards sentence there, 5 seconds that don't fit on the cartridge.
   Bodies   on this level a dying monster is removed instead of leaving a corpse: corpses keep their movable
            object slot (100 in all) and would stop the spawning, then the player's own rockets.
   Pillar   the map is the PC one (doom2_psx.PC_MAPS). Its switch (type 140, raise by 512) lifts the pillar in the
@@ -17,7 +19,7 @@
            brain. The engine lacks type 140: RIPDOOM sees the pillar at its top height (PILLAR_TOP) with its
            lift lines, doom2_objfix puts it back down (PILLAR_START) for the level's start, the switch runs
            the lift once (down, wait, up to the top) and the pillar's own lines answer only once it is up.
-           The PC height (416) needs a shot timed during the ride; 352 is level with the slot.
+           32 higher than on PC (416), so that rockets fired from the top can be seen to fly over the slot.
 
 The brain's unused fields carry the spawn: rloVX/rloVY = spot, rloAngle = height above the floor of a flash or
 explosion, rloTDistance = pointer to the monster's type byte.
@@ -27,13 +29,18 @@ import struct
 MARK = 'Doom II'
 BRAIN, SPOT, CYBER = 88, 87, 16
 HEALTH = 600                  # a rocket does 48-384 (216 on average): about three
-SPAWN_TICS = (15,) * 24       # 60ths of a second; the brain checks the player's height after each
-GATE_Z = 340                  # the pillar's top is at 352, everything else the player can stand on below 257
+SPAWN_TICS = (15,) * 24       # 60ths of a second
+BRAIN_LINE = 21               # the wall with the brain texture (doom2_psx.PC_LOWER_TEXTURES): x 2848-2912, height 384-416
+# height of a rocket that counts: its body (8 high, as in Doom) touches the brain texture. A rocket leaves 28 above
+# the player's feet and the lift does 120 a second: 0.33 s per ride (PC: 0.17 s, with a mouse and a higher frame
+# rate); from the pillar's top it is at 476
+HIT_LOW, HIT_HIGH = 376, 416
+HIT_X, HIT_Y = 2880, 1400     # middle of the texture; the face's walls (21 and, below the hole, 3) are at y 1406 and 1408
 SKIP_SPOTS = {(2880, 1088)}   # on the line of fire: a monster there would catch every rocket
 MAX_MOBJS = 28                # no new monster while this many movable objects (rockets too) exist
 CLEAR = 72                    # a spot is taken when something solid is this close (x and y)
 ARENA_Y = -500                # the start room lies south of this
-PILLAR_TAG, PILLAR_TOP, PILLAR_START = 2, 352, -96
+PILLAR_TAG, PILLAR_TOP, PILLAR_START = 2, 448, -96
 PILLAR_USE, PILLAR_SWITCH = 66, 67       # free slots of _RLUseCode (rluse2.a)
 BARS_TAG = 6                  # the PSX map's bars (none in the PC map)
 # 32 equal chances, close to Doom's odds (the Arch-vile is the rarest there too)
@@ -44,7 +51,7 @@ FACE_X, FACE_Y = 2752, 1396   # explosions: x = FACE_X + 0..255 in front of the 
 
 MONSTER = dict(name='IconBrain', thing=BRAIN, health=HEALTH, pain=255, odd=52, odh=32, move='_RLMVSoldier',
                close='0', far='0', frames=[], attack=[], custom=True,
-               sounds=('0', '0', '0', 'sxBaronOfHellDamage', 'sxCyberDemonDie'))
+               sounds=('0', '0', '0', 'sxIconPain', 'sxCyberDemonDie'))
 
 
 def slot_number(map_names):
@@ -102,11 +109,14 @@ def anim_code(slot, bars):
     s = (f";\n;\t>>>   {MARK.upper()} MAP30: THE ICON OF SIN   <<<\n;\n"
          "_RLMSIconWait\t\t\t\t\t; State: wait 100 frames (no awake sound)\n"
          "\tmove\tr6,#100\n\tjmp\tr11\n\tsub\tr0\n"
-         "_RLMAIconGate\t\t\t\t\t; Brain: a solid target only while the player is up high\n"
-         "\tmove\tr1,(<MPPlayerObject)\n\tmove\tr0,#rloZ\n\tadd\tr1\n\tto\tr2\n\tldw\t(r0)\n"
+         "_RLMAIconGate\t\t\t\t\t; Brain: never solid, never a target. And, once, its scream:\n"
          "\tmove\tr1,#rloFlags\n\twith\tr1\n\tadd\tr12\n\tldb\t(r1)\n"
-         f"\tiwt\tr3,#(rlpfSolid|rlpfTarget)\n\tor\tr3\n\tiwt\tr4,#{GATE_Z}\n\tfrom\tr2\n\tcmp\tr4\n"
-         "\tbge\t_RLMAIconG5\n\tnop\n\tbic\tr3\n_RLMAIconG5\n\tstb\t(r1)\n\tjmp\tr11\n\tnop\n"
+         "\tiwt\tr3,#(rlpfSolid|rlpfTarget)\n\tand\tr3\n\tbeq\t_RLMAIcon900\t\t; (done)\n\tnop\n"
+         "\tmove\tr2,(<MPPlayerObject)\n\tmove\tr0,#(rloY+2)\n\tadd\tr2\n\tldw\t(r0)\n"
+         f"\tiwt\tr4,#{ARENA_Y}\n\tcmp\tr4\t\t\t\t; Not through the teleporter yet?\n\tblt\t_RLMAIcon900\n\tnop\n"
+         "\tldb\t(r1)\n\tbic\tr3\n\tstb\t(r1)\n"
+         "\tmove\tr0,#rloTObj\n\tadd\tr12\n\tfrom\tr2\n\tstw\t(r0)\n"
+         + _QUEUE.format(no='_RLMAIcon900', code='_RLEAIconScream') + "\tjmp\tr11\n\tnop\n"
          "_RLMAIconSpawn\n\tmove\tr1,(<MPPlayerObject)\n\tmove\tr0,#(rloY+2)\n\tadd\tr1\n\tldw\t(r0)\n"
          f"\tiwt\tr2,#{ARENA_Y}\n\tcmp\tr2\t\t\t\t; Still in the start room?\n\tblt\t_RLMAIcon900\n\tnop\n"
          "\tmove\tr0,#rloTObj\t\t\t; Attacks need a target: the player\n\tadd\tr12\n\tfrom\tr1\n\tstw\t(r0)\n"
@@ -137,12 +147,44 @@ def anim_code(slot, bars):
     return s
 
 
+def hit_code(slot):
+    """rlprojectiles.a, after its cache block: r2 = the wall or object that rObj (r12) ran into."""
+    return (f";\n;\t>>>   A ROCKET ON THE ICON'S BRAIN TEXTURE, LEVEL WITH THE SLOT, HURTS THE BRAIN ({MARK})   <<<\n;\n_RLPMIcon\n"
+            "\tmove\tr0,#rlmlLX1\t\t\t; A wall of the face, centred on the brain?\n\tadd\tr2\n\tto\tr1\n\tldw\t(r0)\n"
+            "\tmove\tr0,#rlmlLX2\n\tadd\tr2\n\tldw\t(r0)\n\tadd\tr1\n"
+            f"\tiwt\tr1,#{2 * HIT_X}\n\tsub\tr1\n\tbne\t_RLPMIcon9\n\tnop\n"
+            "\tmove\tr0,#rlmlLY1\n\tadd\tr2\n\tldw\t(r0)\n"
+            f"\tiwt\tr1,#{HIT_Y}\n\tsub\tr1\n\tlsr\n\tlsr\n\tlsr\n\tlsr\n\tbne\t_RLPMIcon9\n\tnop\n"
+            "\tmove\tr0,#(rloX+2)\t\t\t; At the brain texture (64 wide)?\n\tadd\trObj\n\tldw\t(r0)\n"
+            f"\tiwt\tr1,#{HIT_X - 32}\n\tsub\tr1\n\tbmi\t_RLPMIcon9\n\tnop\n"
+            "\tiwt\tr1,#65\n\tsub\tr1\n\tbpl\t_RLPMIcon9\n\tnop\n"
+            f"\tmove\tr0,(<EMNUM)\n\tiwt\tr1,#{slot}\n\tsub\tr1\n\tbne\t_RLPMIcon9\n\tnop\n"
+            "\tfrom\trObj\n\tadd\t#rloType\n\tldb\t(r0)\n\tiwt\tr1,#otMissile\n\tsub\tr1\n\tbne\t_RLPMIcon9\n\tnop\n"
+            "\tmove\tr0,#rloZ\n\tadd\trObj\n\tldw\t(r0)\n"
+            f"\tiwt\tr1,#{HIT_LOW}\n\tsub\tr1\n\tbmi\t_RLPMIcon9\n\tnop\n"
+            f"\tiwt\tr1,#{HIT_HIGH - HIT_LOW}\n\tsub\tr1\n\tbpl\t_RLPMIcon9\n\tnop\n"
+            "\tiwt\tr6,#<_RLMObjects\t\t; Find the Brain\n\tiwt\tr3,#MaxRLMObjects\n\tiwt\tr4,#rloSize\n"
+            "_RLPMIcon2\n\tldw\t(r6)\n\tinc\tr0\n\tbeq\t_RLPMIcon3\t\t\t; Unused\n\tnop\n"
+            "\tfrom\tr6\n\tadd\t#rloType\n\tldb\t(r0)\n\tiwt\tr1,#otIconBrain\n\tsub\tr1\n\tbne\t_RLPMIcon3\n\tnop\n"
+            "\tmove\trTObj,r6\n\tiwt\tr15,#<_RLPM6000\t\t\t; Damage it\n\tnop\n"
+            "_RLPMIcon3\n\twith\tr6\n\tadd\tr4\n\tdec\tr3\n\tbne\t_RLPMIcon2\n\tnop\n"
+            "_RLPMIcon9\n\tiwt\tr15,#<_RLPM5500\n\tnop\n")
+
+
+def sound_code():
+    """rlsound2.a, start of _RLSoundEffect (r3 = sound - 1): the Icon is heard at full volume all over its arena, as
+    in Doom; other sounds fade out at 1024 units."""
+    return ("\tiwt\tr0,#<(sxIconPain-1)\n\tsub\tr3\n\tbne\t_RLSEIcon9\n\tnop\n"
+            "\tibt\tr3,#ICON_EFF\n\tiwt\tr1,#$fe\n\tiwt\tr15,#<_RLSoundEffect2\n\tnop\n_RLSEIcon9\n")
+
+
 def attack_code(nspots):
     """rlenemies5.a, end of file. rObj (r12) = the brain, r11 = attack list pointer (kept)."""
     near = lambda off, reg, k: (
         f"\tmove\tr0,#({off}+2)\n\tadd\tr5\n\tldw\t(r0)\n\tsub\t{reg}\n\tbpl\t_RLEIS{k}\n\tnop\n\tnot\n\tinc\tr0\n"
         f"_RLEIS{k}\n\tiwt\tr1,#{CLEAR}\n\tsub\tr1\n\tbpl\t_RLEIS300\n\tnop\n")
     return (f";\n;\t>>>   ICON OF SIN: BRING A MONSTER IN ({MARK})   <<<\n;\n"
+            "_RLEAIconScream\n\tmove\tr1,#rlmodDamageSound\n\tiwt\tr15,#<_RLEA5000\n\tnop\n"
             "_RLEIS900\n\tiwt\tr15,#<_RLEA8000\n\tnop\n_RLEAIconSpawn\n"
             f"\tmove\tr0,(<RLNumMObjs)\t\t; Enough of them?\n\tiwt\tr1,#{MAX_MOBJS}\n\tcmp\tr1\n"
             "\tbge\t_RLEIS900\n\tnop\n"
@@ -222,6 +264,8 @@ def map_info(rows):
 def pillar_sector(rows):
     k = [i for i, s in enumerate(rows[3]) if s[6] == PILLAR_TAG]
     assert len(k) == 1 and rows[3][k[0]][0] == PILLAR_TOP, k
+    things, lines, sides, secs = rows
+    assert any(secs[sides[s][5]][0] == secs[sides[s][5]][1] for s in lines[BRAIN_LINE][5:7]), 'the closed slot'
     return k[0]
 
 

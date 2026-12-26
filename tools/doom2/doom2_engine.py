@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import heretic_cheats_asm as ca  # noqa: E402  (Src: anchored, idempotent text edits)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from doom2_art import NEW_IMAGES, TRIM  # noqa: E402
+from doom2_art import DROP_SLOTS, NEW_IMAGES, TRIM  # noqa: E402
 import doom2_cast as cast  # noqa: E402
 import doom2_monsters as dm  # noqa: E402
 
@@ -183,11 +183,32 @@ _RLPF400
 	add	r4
 	move	(<PlayerFall),r0
 	add	r4				; Average of Old and New Speed
-	lsr
+	asr					; (< 0: thrown up by an Arch-vile)
 	move	r6,r3				; * FPSRatio, Whole Pixels
 	lmult
-	from	r1				; New Z
+	with	r1				; New Z
 	sub	r0
+	move	r0,(<PlayerFall)
+	moves	r0,r0
+	bpl	_RLPF500
+	nop
+	move	r0,#rloSector			; Rising: not through the Ceiling
+	add	rObj
+	ldb	(r0)
+	umult	#rlsdSize
+	iwt	r4,#<(_RLSectorData+rlsdFloorHeight+2)
+	add	r4
+	ldw	(r0)
+	iwt	r4,#odhPlayer
+	sub	r4
+	cmp	r1
+	bge	_RLPF500
+	nop
+	move	r1,r0
+	ibt	r0,#1
+	move	(<PlayerFall),r0
+_RLPF500
+	move	r0,r1
 	to	r4				; On the Floor?
 	sub	r2
 	bmi	_RLPF600			; Yes
@@ -510,6 +531,13 @@ def patch(fx):
     for tag, keep, _ in TRIM.values():           # trimmed animations (doom2_art TRIM)
         s.t, n = re.subn(rf'^(\tinMAC\t{tag}),\d+$', rf'\g<1>,{keep}', s.t, flags=re.M)
         assert n == 1, tag
+    s.t, n = re.subn(r'^(\tinMAC\tinBaronOfHellDie),\d+$', r'\g<1>,4', s.t, flags=re.M)     # doom2_art.BARON_SKIPPED
+    assert n == 1
+    for tag in DROP_SLOTS.values():
+        if f'\tinMAC\t{tag},1\n' in s.t:
+            assert s.t.count(f'\tinMAC\t{tag},1\n') == 1, tag
+            s.t = s.t.replace(f'\tinMAC\t{tag},1\n', '')
+            s.after('\tinMAC\tinCandle,1\n', f'{tag}\tequ\tinCandle\t\t; {MARK}: not on this cartridge\n', f'{tag}\tequ')
     # the player's sprites are gone from ImageList (doom2_art DROP_IMAGES): same frame counts as the Zombieman
     if 'inPlayerWalk\tequ' not in s.t:
         s.sub('\tinMAC\tinPlayerWalk,(4*3)\n\tinMAC\tinPlayerShoot,(2*3)\n\tinMAC\tinPlayerHit,(1*3)\n'
@@ -546,19 +574,64 @@ def patch(fx):
     # Spider Mastermind death: no level end (retail E3M8; the E2M8 check it now shares is off, rlmobjects2.a)
     s.t = s.t.replace('\tdc.w\t<_RLMASpiderDemonDie\n', f'\tdc.w\t<_RLMACyberDemonDie\t\t; {MARK}: no level end\n')
     assert '<_RLMASpiderDemonDie\n' not in s.t
-    # Baron of Hell death: the table means frames J0-M0 (its comments say so), but it counted from I0 and never
-    # came to the corpse. (I0's picture is dropped: UNUSED_IMAGES in doom2_art.py)
-    for k, f in enumerate('JKLM'):
-        old = f'\tdc.b\t(inBaronOfHellDie+{k})\n'
-        new = f'\tdc.b\t(inBaronOfHellDie+{k + 1})\t\t; {MARK}: {f}0, was +{k}\n'
-        if new not in s.t:
-            assert s.t.count(old) == 1, old
-            s.t = s.t.replace(old, new)
+    # Baron of Hell death: the table means frames J0-M0 (its comments say so), but its first picture was I0 and it
+    # never came to the corpse. I0 is dropped (doom2_art.BARON_SKIPPED), so +0 to +3 are J0 to M0.
+    s.t = re.sub(rf'\(inBaronOfHellDie\+(\d)\)\t\t; {MARK}: .0, was \+(\d)\n', r'(inBaronOfHellDie+\2)\n', s.t)
+    assert [int(k) for k in re.findall(r'\(inBaronOfHellDie\+(\d)\)', s.t)] == [0, 1, 2, 3]
     if dm.ICON:                                  # MAP30: dead monsters vanish; the Cyberdemon opens the booth
         s.t = s.t.replace('\tdc.w\t<_RLMAEnemyDie\n', '\tdc.w\t<_RLMAIconEnemyDie\n')
         s.t = s.t.replace('\tdc.w\t<_RLMACyberDemonDie\n', '\tdc.w\t<_RLMAIconCyberDie\n')
         assert s.t.count('<_RLMAIconCyberDie\n') == 1 and '\t<_RLMAEnemyDie\n' not in s.t
     out.append(s)
+
+    # a rising lift pushes a shot fired on it (its first step is slow) up to exactly its own height, and a ledge
+    # blocks projectiles that aren't above it: they burst in the player's face. Keep them 1 above it.
+    s = ca.Src(fx, 'rlfloors.a')
+    s.sub(f'''	cmp	r3
+	blt	_RLCF1700			; Yes, Move Object to Floor
+;
+;	>>>   OBJECT Z = PREVIOUS FLOOR Z?   <<<
+;
+''', f'''	dec	r0				; {MARK}: ObjectZ <= Floor?
+	cmp	r3
+	blt	_RLCF1700			; Yes, Move Object to Floor
+	inc	r0
+;
+;	>>>   OBJECT Z = PREVIOUS FLOOR Z?   <<<
+;
+''')
+    s.sub('''_RLCF1700
+	from	r3				; No, Move Object Down to Fit!
+	sbk
+''', f'''_RLCF1700
+	from	rObj				; {MARK}: a projectile?
+	add	#rloType
+	ldb	(r0)
+	iwt	r1,#otFireBall1
+	sub	r1
+	move	r1,r3
+	bmi	_RLCF1750			; No, right on the Floor
+	nop
+	inc	r1				; Yes, just above it
+_RLCF1750
+	from	rObj
+	add	#rloZ
+	from	r1
+	stw	(r0)
+''')
+    out.append(s)
+
+    if dm.ICON:                                  # MAP30: which rockets hurt the brain
+        s = ca.Src(fx, 'rlprojectiles.a')
+        a = "\tmove\tr2,(<MVMLPtr)\t\t\t; Get Blocking Line's Flags\n"
+        assert s.t.count(a) == 1
+        blk(s, 'iconhit', a, '\tiwt\tr15,#<_RLPMIcon\n\tnop\n_RLPM5500\n')
+        blk(s, 'iconcode', '\tCACHEE\t_RLProjectilesMove\n', dm.icon.hit_code(dm.icon.slot_number(dm.MAP_NAMES)))
+        out.append(s)
+        s = ca.Src(fx, 'rlsound2.a')
+        blk(s, 'iconvoice', '_RLSoundEffect\n', dm.icon.sound_code().replace(
+            'ICON_EFF', str(next(c['effect'] for c in dm.CALLS if c['label'] == 'sxIconPain'))))
+        out.append(s)
 
     s = ca.Src(fx, 'rlobjects.a')
     s.after('\tdc.w\t<modSpiderDemon\t\t\t; SpiderDemon\n',
@@ -586,6 +659,17 @@ def patch(fx):
     add = ''.join(f"\tdc.w\t0\t\t\t\t; {m['name']} ({MARK})\n" for m in dm.MONSTERS)
     for k, row in enumerate(cg):                 # the new monsters: no item, no message (rows after the CG's)
         blk(s, f'no item {k}', row, add)
+    out.append(s)
+
+    # the Revenant's and the Arch-vile's state codes, after the cache block
+    s = ca.Src(fx, 'rlmobjects.a')
+    blk(s, 'states', '\tCACHEE\t_RLMSObjects\n', dm.STATE_CODE)
+    out.append(s)
+    # a child put on its parent: the Mancubus' fireballs move on to an arm
+    s = ca.Src(fx, 'rlenemies6.a')
+    s.sub('\tstb\t(r2)\n\tiwt\tr15,#<_RLEB5000\t\t\t; Finish Birthing MObj\n',
+          f'\tstb\t(r2)\n\tiwt\tr15,#<_RLEBirthDone\t\t; Finish Birthing MObj ({MARK}: rlenemies5.a)\n')
+    blk(s, 'nosound', ';\n;\t>>>   NEXT ENEMY BIRTH   <<<\n;\n', '_RLEB6000\n')
     out.append(s)
 
     # MAP07 boss deaths (doom2_monsters.boss_trigger): code after the _RLMAObjects cache block
@@ -657,6 +741,7 @@ _RU2XYUsed
 
     # launchers for the new projectiles, next to the fireball launcher (short branches)
     s = ca.Src(fx, 'rlenemies5.a')
+    blk(s, 'imagenames', '\tinclude\trlenemies.i\n', '\tinclude\trlimages.i\n')
     blk(s, 'launchers', ';\n;\t>>>   LAUNCH FIREBALL7 AT TARGET   <<<\n', dm.launchers(), before=True)
     blk(s, 'birth', '\tiwt\tr15,#<_RLEA8200+1\n\tinc\trEnemyAttacks\t\t\t; Move to Next Enemy Attack\n',
         dm.birth_code())                         # end of file: no branches cross it
@@ -975,6 +1060,18 @@ _RU2XYUsed
           ';\n;\t>>>   CREATE A NEW FLOOR/CEILING   <<<\n;\n_RLAF4000\n\tmove\tr0,(<TRFloorsEnd)\t\t; Get Pointer to End of FloorsData\n'
           f'\tiwt\tr1,#<_RLWalls\t\t\t; {MARK}: floors list full?\n'
           '\tcmp\tr1\n\tbcs\t_RLAF3900\t\t\t; Yes\n\tnop\n')
+    out.append(s)
+
+    # Walls are plotted from the bottom up. When rounding left one screen row at the top of a wall, it got the
+    # picture's bottom row (the picture started over): a stray line on top of walls, and across the Icon of
+    # Sin's face, which is made of stacked walls. That row now repeats the picture's top row.
+    s = pristine(fx, 'rltracew3.a')
+    s.sub('\tsub\tr0\n\tbra\t_RLAWP6200\n;\n',
+          '\tsub\tr0\n'
+          f'\tfrom\trYs\t\t\t\t; {MARK}: only one screen row left?\n\tcmp\tr1\n\tbne\t_RLAWP6200\n'
+          '\tinc\trWallPlotPtr\n'
+          '\tadd\tr6\t\t\t\t; Yes, the top row of the picture\n\tdec\tr0\n'
+          '\tibt\tr6,#1\n\tbra\t_RLAWP6200\n\tnop\n;\n')
     out.append(s)
 
     # Lifts whose floor a switch raises first (MAP23, MAP28, MAP29B): the lift data holds the floor's height at

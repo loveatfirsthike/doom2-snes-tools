@@ -51,18 +51,27 @@ TRIM = {
     'FIRESTICK TALL RED': ('inFireStickTallRed', 2, 'FireStickTallRed'),
     'FIRESTICK SHORT BLUE': ('inFireStickShortBlue', 2, 'FireStickShortBlue'),
 }
+# Episode 3 is at the engine's limit of 256 pictures: the light goggles don't blink there, and decorations it never
+# places have no picture number of their own (rlimages.i makes them the candle's)
+DROP_SLOTS = {}
+if doom2_monsters.EPISODE == 3:
+    TRIM['LIGHT GOGGLES'] = ('inLightGoggles', 1, 'LightGoggles')
+    DROP_SLOTS = {'COLUA0': 'inFloorLamp', 'ELECA0': 'inColumnTechTall', 'TRE1A0': 'inTreeGray'}
 DROP_IMAGES = 'PLAY'     # the player's own sprites: multiplayer only; rlimages.i aliases them to the Zombieman
 # sprites no level of a cartridge places (checked against every level's things and the ROM bytes read while
-# playing them all): the slot shows EMPTY_IMAGE instead, which costs nothing. BOSSI0 is the first of five Baron
-# death frames; the engine shows the last four (see doom2_engine.py). TROOU0 is the 'dead Imp' decoration, not the Imp's own death.
-UNUSED_IMAGES = {1: ('POSSU0', 'TROOU0', 'BSKUA0', 'CBRAA0', 'ELECA0', 'FSKUA0', 'FSKUB0', 'BOSSI0'),
-                 2: ('TROOU0', 'ELECA0', 'SMITA0', 'POL4A0', 'BOSSI0'),
-                 3: ('TROOU0', 'COLUA0', 'ELECA0', 'TRE1A0', 'BOSSI0')}
+# playing them all): the slot shows EMPTY_IMAGE instead, which costs nothing. TROOU0 is the 'dead Imp' decoration, not the Imp's own death.
+UNUSED_IMAGES = {1: ('POSSU0', 'TROOU0', 'BSKUA0', 'CBRAA0', 'ELECA0', 'FSKUA0', 'FSKUB0'),
+                 2: ('TROOU0', 'ELECA0', 'SMITA0', 'POL4A0'),
+                 3: ('TROOU0',)}
+BARON_SKIPPED = 'BOSSI0'  # the first of five Baron death frames: the engine shows the last four (doom2_engine.py)
 EMPTY_IMAGE = 'BON2B0'
 # a picture of your own (PNG with a see-through background, next to DOOM2.WAD) in an unused decoration's slot;
 # doom2_psx places the decoration. (name, height in the game: it costs about 25 bytes a line). Without the file the
 # slot keeps EMPTY_IMAGE.
 OWN_IMAGES = {3: {'TROOU0': ('nasty_man', 72)}}
+# the Arch-vile's fire, drawn small (shown right before the eyes, where the engine enlarges it): our name -> Doom II
+# frame, columns, rows. A name + 'M' is the mirror image: the same columns in reverse, so MKWALL stores no new pixels.
+SMALL_FIRE = {'VFIRA0': ('FIRED0', 18, 32), 'VFIRB0': ('FIREE0', 18, 32)}
 # ROM space (2 MB, shared with levels, sprites, music, code): wall pixel data must stay under WALL_BUDGET
 # bytes after MKWALL packing. Over budget, the least-seen textures (sidedef uses per byte) are stored at
 # half horizontal detail (each column twice: MKWALL stores a repeated column once), and only if that is
@@ -76,7 +85,9 @@ ROM_BYTES = 2 * 1024 * 1024
 ROM_FIXED = 480 * 1024        # code, engine tables, music, title/score/menu art
 ROM_IMAGES = 390 * 1024       # sprites (doom2_art images, packed by mkwall)
 ROM_MARGIN = 24 * 1024
-ROM_CAST = 36 * 1024         # the cast call (doom2_cast.py: BOSSBACK, code, marine) and its songs
+ROM_CAST = 40 * 1024         # the cast call (doom2_cast.py: BOSSBACK, code, marine) and its songs, the Icon's scream
+# never seen: the Icon's brain texture covers this part of its face (x0, y0, x1, y1); stored as flat columns
+HIDDEN = {'ZZZFACE3': (96, 96, 160, 128)} if doom2_monsters.ICON else {}
 LEVEL_RATIO = 0.57
 WALL_REAL = 1.07
 LEVEL_LUMPS = ('THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SEGS', 'SSECTORS', 'NODES', 'SECTORS', 'REJECT',
@@ -219,6 +230,21 @@ def sprite_iff(lump, remap, rl):
     return H.ilbm(w, h, px, rl)
 
 
+def small_fire(name, sprites, pal, rl):
+    from PIL import Image
+    src, cw, ch = SMALL_FIRE[name.rstrip('M')]
+    w, h, _, _, pxd = H.patch_pixels(sprites[src])
+    im = Image.new('RGBa', (w, h))
+    for (x, y), c in pxd.items():
+        if 0 <= y < h:
+            im.putpixel((x, y), pal[c] + (255,))
+    b = im.resize((cw, ch), Image.BOX).convert('RGBA').tobytes()
+    px = [H.nearest_slot(tuple(b[i:i + 3]), rl) if b[i + 3] >= 110 else 0 for i in range(0, len(b), 4)]
+    if name.endswith('M'):
+        px = [px[y * cw + cw - 1 - x] for y in range(ch) for x in range(cw)]
+    return H.ilbm(cw, ch, px, rl)
+
+
 def own_image(path, height, rl):
     """PNG -> IFF in the engine's palette (see-through below half opacity), cropped to what is visible."""
     from PIL import Image
@@ -231,7 +257,7 @@ def own_image(path, height, rl):
     return H.ilbm(im.width, im.height, px, rl)
 
 
-def images(fx, fork, wad_path, w, remap, rl):
+def images(fx, fork, wad_path, w, remap, rl, pal):
     """The sprites: IFF files and ImageList."""
     ART, FART = os.path.join(fx, 'HD2/REALITY2/ART'), os.path.join(fork, 'HD2/REALITY2/ART')
     SRC, FSRC = os.path.join(fx, 'HD/source'), os.path.join(fork, 'HD/source')
@@ -246,7 +272,7 @@ def images(fx, fork, wad_path, w, remap, rl):
             section, kept = s.split('>>>')[1].split('<<<')[0].strip(), 0
         if s and not s.startswith(';') and not s.startswith('<') and i + 1 < len(src) and ':' in src[i + 1]:
             kept += 1
-            if s.startswith(DROP_IMAGES) or (section in TRIM and kept > TRIM[section][1]):
+            if s.startswith(DROP_IMAGES) or s in DROP_SLOTS or s == BARON_SKIPPED or (section in TRIM and kept > TRIM[section][1]):
                 i += 2
                 continue
             n_img += 1
@@ -279,7 +305,8 @@ def images(fx, fork, wad_path, w, remap, rl):
     for tag, lumps in NEW_IMAGES:
         for n in lumps:
             out += ['', n, 'RLART:IMAGES/' + n]
-            open(os.path.join(ART, 'IMAGES', n), 'wb').write(sprite_iff(sprites[n], remap, rl))
+            open(os.path.join(ART, 'IMAGES', n), 'wb').write(
+                small_fire(n, sprites, pal, rl) if n.rstrip('M') in SMALL_FIRE else sprite_iff(sprites[n], remap, rl))
             n_img += 1
     open(os.path.join(SRC, 'ImageList'), 'w', newline='\n').write('\n'.join(out) + '\n')
     print(f'images: {n_img} in ImageList ({sum(len(x) for _, x in NEW_IMAGES)} new Doom II frames; '
@@ -306,7 +333,7 @@ def main():
     remap = [H.nearest_slot(pal[c], rl) for c in range(256)]
 
     if a.images_only:
-        return images(fx, fork, a.wad, w, remap, rl)
+        return images(fx, fork, a.wad, w, remap, rl, pal)
 
     # ---- walls -----------------------------------------------------------
     texs = H.textures(w)
@@ -319,6 +346,9 @@ def main():
     bad = {t for t in walls if texs[t][0] & (texs[t][0] - 1) or texs[t][0] > 256 or texs[t][1] > 255}
     walls = sorted(walls - bad)
     imgs = {t: H.compose(w, texs[t]) for t in walls}
+    for t, (x0, y0, x1, y1) in HIDDEN.items():
+        for y in range(y0, y1):
+            imgs[t][y][x0:x1] = imgs[t][y0 - 1][x0:x1]
     cols = {t: [tuple(remap[max(imgs[t][y][x], 0)] for y in range(texs[t][1] - 1, -1, -1))
                 for x in range(texs[t][0])] for t in walls}
     for t in walls:                     # a switch counts as seen as often as its partner
@@ -429,7 +459,7 @@ def main():
     print(f'flats: {len(fl) // 4}')
 
     # ---- images ----------------------------------------------------------
-    images(fx, fork, a.wad, w, remap, rl)
+    images(fx, fork, a.wad, w, remap, rl, pal)
 
 
 if __name__ == '__main__':

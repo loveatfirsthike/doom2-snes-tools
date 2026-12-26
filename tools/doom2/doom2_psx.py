@@ -268,7 +268,12 @@ SECTOR_FIXES = {
 # maps taken from DOOM2.WAD instead: the user found the PSX Icon map (bars, Cyberdemon, booth) too complex
 PC_MAPS = {30}
 # PC maps: sector (floor, ceiling). MAP30: 12 = the pillar with the lift, at its top height for RIPDOOM's lift data (doom2_icon.PILLAR_*)
-PC_SECTOR_FIXES = {30: {12: (352, 640)}}
+# 9 = the hole in the Icon's forehead: Doom II covers it with a see-through brain texture, which this engine can't draw.
+# With its floor at its ceiling the hole is a wall that wears the brain; doom2_icon lets rockets hurt it there.
+PC_SECTOR_FIXES = {30: {12: (448, 640), 9: (416, 416)}}
+# the sealed-off space behind the hole was the only place with PIPEWAL2: 3.8 KB for the Icon's scream
+PC_TEXTURE_SWAPS = {30: {'PIPEWAL2': 'PIPE2'}}
+PC_LOWER_TEXTURES = {30: {21: 'DBRAIN4'}}      # line -> lower texture of its front side
 # lines whose special goes (PSX maps)
 LINE_DROPS = {}
 # the Icon's brain: from the end of its shaft to just behind the slot (doom2_icon); Ultra-Violence's Revenant
@@ -301,6 +306,14 @@ def pc_map_lumps(pc_map):
         sd[j + 4:j + 28] = bytes(sd[j + 4:j + 28]).upper()
     for s_, (f_, c_) in PC_SECTOR_FIXES.get(pc_map, {}).items():
         struct.pack_into('<hh', lumps['SECTORS'], 26 * s_, f_, c_)
+    for old, new in PC_TEXTURE_SWAPS.get(pc_map, {}).items():
+        for j in range(0, len(lumps['SIDEDEFS']), 30):
+            for k in (4, 12, 20):
+                if lumps['SIDEDEFS'][j + k:j + k + 8] == _name8(old):
+                    lumps['SIDEDEFS'][j + k:j + k + 8] = _name8(new)
+    for l_, tex in PC_LOWER_TEXTURES.get(pc_map, {}).items():
+        side = struct.unpack_from('<H', lumps['LINEDEFS'], 14 * l_ + 10)[0]
+        lumps['SIDEDEFS'][30 * side + 12:30 * side + 20] = _name8(tex)
     for j in range(0, len(lumps['THINGS']), 10):
         t = struct.unpack_from('<H', lumps['THINGS'], j + 6)[0]
         if t in THING_MOVES.get(pc_map, {}):

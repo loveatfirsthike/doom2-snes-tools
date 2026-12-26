@@ -22,6 +22,7 @@ perfect one now has a fair way across. No route was removed.
 | Map | Edit | Why |
 |---|---|---|
 | MAP01 | The secret rocket launcher's platform is lowered to step height, and every edge opens the secret | It had to be dropped onto from above |
+| MAP08 | One invulnerability sphere less in the Cyberdemon and Baron room | Doom II has a second one there on the easy and medium skills; the room is known for one invulnerability and one soul sphere |
 | MAP09 | The fast-rising stairs and a switch-raised step are there from the start | The engine lacks those two actions, and the PC route needs a running jump off moving stairs |
 | MAP11 | The ledge switch now also raises a **bridge** to the platform | The PC version is a long running jump |
 | MAP15 | The lava moat's floor is higher, so it can be waded | It was crossed by gliding off a ledge |
@@ -35,21 +36,28 @@ perfect one now has a fair way across. No route was removed.
 |---|---|---|
 | **Eight Doom II monsters added**: Chaingunner, Hell Knight, Revenant, Mancubus, Arachnotron, Pain Elemental, Arch-vile and the Icon of Sin | SNES Doom has none of them | It is Doom II, not Doom with new maps |
 | **Pain Elementals fire real Lost Souls**, then switch to soul-shaped projectiles when the level is crowded | The engine can only hold 100 moving objects | They stay dangerous and can't overflow the engine |
+| **The Mancubus fires from both arms**: two fireballs at once, three volleys per attack as on PC. When a level is crowded it alternates arms instead | It used to fire single shots down the middle | You dodge sideways between the two streams, as on PC |
+| **The Revenant fights like on PC**: 300 health, fast on its feet, fires soon after it sees you, half its missiles follow you, and up close it stops firing and charges in to punch. Hurt it and it hits back at once | It was a slow soldier with a rocket | Keep your distance and take cover, or fight it up close and trade punches |
+| **The Arch-vile's fire**: flames burn in your face while it winds up, then the blast hurts and throws you into the air. Get out of its sight before the clap and nothing happens | Its attack used to hit without a warning | You see it coming and can run for cover |
+| **Own projectile pictures** for the Revenant, Mancubus and Arachnotron | They used to borrow the rocket, the Imp's fireball and the plasma ball | You can tell who is shooting |
 | **Super Shotgun**, in the chainsaw's slot | The engine has eight weapon slots | Doom II's signature weapon, with its own sound and reload |
 | **Their own voices**: the Arch-vile, Arachnotron, Mancubus, Revenant and Pain Elemental have their real alert calls, played every time one wakes up (and the Arch-vile and Arachnotron have their death cries) | The engine lets most monsters call on only one sighting in four, and these five used to borrow other monsters' voices | You hear what is coming before you see it |
+| **The Icon of Sin screams** when a rocket hits its brain, and once when you come out of the teleporter | It used to borrow the demons' pain sound | You know that you hit it |
 | **The plasma rifle's own shot**, for the player and the Arachnotron | SNES Doom uses the fireball sound for it | It sounds like plasma |
 | **The BFG's own sound**, starting when you pull the trigger | SNES Doom uses the fireball sound, and only when the ball leaves | It charges up, then fires |
 | **Megasphere**, in the Computer Map's slot; every automap is fully revealed instead | One free item slot, two items | The better pickup stays, and nobody loses the map |
 | **Monsters notice you from 512 map units** (768 for the Cyberdemon and Spider Mastermind; the engine's own value is 1200) | Monsters always face you on this engine, so in Doom II's open maps the whole level opened fire at once | Fights happen one group at a time, at a distance where you can see who is shooting |
 | **Hits on the player do half damage** (damaging floors do not change) | Low frame rate and D-pad aiming make dodging much harder than on PC | Tough but fair |
 | **The Chaingunner fires shorter, weaker bursts** | At PC strength it could kill in one burst | A threat, not an ambush lottery |
+| **Rockets fired on a rising lift fly normally** | The rising floor used to catch the rocket, and it burst in your face | You can shoot while you ride |
 | **Falling accelerates the way it does on PC** | The original engine drops you at full speed at once | Running off a ledge takes you some distance again |
-| **PC-style Icon of Sin**: ride the pillar and put rockets into the brain | The PlayStation version of the fight was hard to read | The finale people expect |
+| **PC-style Icon of Sin**: ride the pillar and put rockets into the brain. Only a rocket that hits the brain itself counts; from the top they fly over it, and blasts don't reach it. The window is about twice as long as on PC | The PlayStation version of the fight was hard to read | The finale people expect: time the shot during the ride |
 
 ## Presentation
 
 | Change | Why | What it does for the game |
 |---|---|---|
+| **No stray line on top of walls** | Rounding could leave one screen row, which got the picture's bottom row | Clean seams, most of all across the Icon's face |
 | **Doom II title, intermission, level names and status bar icons** | SNES Doom shows Doom's | Each cartridge names its episode on the title screen |
 | **Story text screens** after MAP06, MAP11, MAP20 and MAP30, with *D_READ_M* | Doom II's story lives there | Every cartridge ends with a proper ending |
 | **Cast call** after the last story screen of Episode 3 | It is Doom II's curtain call | Every monster, animated and shootable |
