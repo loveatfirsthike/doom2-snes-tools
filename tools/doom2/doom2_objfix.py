@@ -4,7 +4,7 @@ RIPDOOM can't be reassembled with SAS/C 6.50 (the untouched source fails too), s
 type table. Per level:
   - every type >= 15 moves up by SHIFT (the engine inserted otChainGunner and the doom2_monsters types
     after the Spider),
-  - doom2_levels.py's finished records for the new monsters (build/doom2/extra/<slot>.bin) go into
+  - doom2_levels.py's finished records for the new monsters (build/doom2/extra_e<N>/<slot>.bin) go into
     the enemy block, after the last enemy record.
   - --placeholder (fallback only): Computer Map records (reduced type 47) become Chaingunners, for
     when doom2_levels.py hands new monsters to RIPDOOM as Computer Maps.
@@ -29,7 +29,7 @@ SHIFT = dm.N_NEW_TYPES
 LAST_ENEMY = dm.LAST_ENEMY_TYPE   # otSoldier (6) .. the last new monster after the shift
 ENEMY_ATTR = 0xE8
 MAX_MOBJ = 100            # rle.i MaxRLMObjects (per skill, player included)
-EXTRA_DIR = os.path.join('build', 'doom2', 'extra')
+EXTRA_DIR = os.path.join('build', 'doom2', f'extra_e{dm.EPISODE}')   # one per episode: they may be built at the same time
 
 
 def fix(path, extra=b'', placeholder=False):
@@ -102,6 +102,28 @@ def set_floors(path, recs):
     open(path, 'wb').write(d)
 
 
+def check_monsters(lev, slots):
+    """The finished levels must hold exactly the new monsters of this episode's own maps (type and place)."""
+    if os.environ.get('D2_TEST_SPAWN'):
+        return
+    d = open(dm.WAD, 'rb').read()
+    n, o = struct.unpack_from('<ii', d, 4)
+    lumps = [struct.unpack_from('<ii8s', d, o + 16 * k) for k in range(n)]
+    names = [l[2].rstrip(b'\0').decode('latin-1') for l in lumps]
+    for s, m in zip(slots, dm.MAP_NAMES):
+        at, size, _ = lumps[names.index('THINGS', names.index(m))]
+        want = sorted((dm.NEW_MONSTER_THINGS[t], x, y) for x, y, _, t, fl in struct.iter_unpack('<hhhHH', d[at:at + size])
+                      if t in dm.NEW_MONSTER_THINGS and fl & 7)
+        ob, p, have = open(os.path.join(lev, s, 'OBJECTS'), 'rb').read(), 0, []
+        while p + 6 <= len(ob):
+            if CHAINGUNNER <= ob[p + 1] <= LAST_ENEMY:
+                have.append((ob[p + 1], *struct.unpack_from('<hh', ob, p + 2)))
+            p += 8 if ob[p + 1] < 6 else 6
+        if sorted(have) != want:
+            sys.exit(f'{s} ({m}): {len(have)} new monsters in the level, {len(want)} in the map, or not the same ones')
+    print('new monsters checked against the maps:', len(slots), 'levels')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--fx', required=True)
@@ -128,7 +150,7 @@ def main():
             print(s, 'start floors set')
     for s in a.slots:
         ep = os.path.join(EXTRA_DIR, s + '.bin')
-        extra = open(ep, 'rb').read() if os.path.exists(ep) else b''
+        extra = open(ep, 'rb').read()
         r = fix(os.path.join(lev, s, 'OBJECTS'), extra, a.placeholder)
         if r is None:
             print(s, 'already fixed')
@@ -136,6 +158,9 @@ def main():
         warn = [f'skill bit {b}: {n} movable > {MAX_MOBJ}' for b, n in r[2].items() if n > MAX_MOBJ]
         print(s, f'{r[0]} new monsters added, {r[1]} objects; movable per skill {list(r[2].values())}',
               'WARNING ' + '; '.join(warn) if warn else '')
+
+    if a.slots == dm.MAP_SLOTS:
+        check_monsters(lev, a.slots)
 
 
 if __name__ == '__main__':

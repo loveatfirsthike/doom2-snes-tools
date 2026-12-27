@@ -47,11 +47,11 @@ CHAINGUNNER_THING = 65
 # projectiles: launcher routine -> (mod label, copy of, damage, fast, die routine). The type byte (images)
 # comes from the copied projectile; states are shared unless 'die' differs from the original.
 PROJECTILES = {
-    'RevMissile': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False,
+    'RevMissile': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False, rev=True,
                        die='_RLMAProjectileDie', move=[(8, 'inRevFire+0')],
                        note='no splash (Doom: 10-80, no splash)'),
     # the other half of the Revenant's missiles: turns towards the player (_RLMARevHome)
-    'RevHoming': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False,
+    'RevHoming': dict(base='Missile', ot='otMissile', damage='((5<<8)|7)', fast=False, rev=True,
                       die=None, die_like='REVMISSILE', move=[(4, 'inRevFire+0'), ('call', '_RLMARevHome')],
                       note='homing'),
     'ManFireBall': dict(base='FireBall1', ot='otFireBall1', damage='((4<<8)|7)', fast=True,
@@ -80,6 +80,7 @@ MAN_SPREAD = 0x0800              # 11.25 degrees, Doom's FATSPREAD
 REV_DEAD_ZONE = 196
 REV_THINK, REV_FIRE = 24, 110    # decides every REV_THINK/60 s; REV_FIRE/256 chance of a missile each time
 REV_PAIN = 20                    # flinches this long
+REV_NOTICE = 50                  # just woke up: comes at the player this long before it thinks of firing
 REV_ASLEEP = 24                  # looks for the player this often while asleep (the others: 90/60 s)
 # Arch-vile: frames (1/60 s) from raising its arms to the blast (Doom: 66 tics = 1.89 s), blast damage (Doom: 20 +
 # up to 70; halved on the player like every hit), speed upwards (8.8 units per 1/20 s: about 45 units high),
@@ -270,6 +271,8 @@ def mod_structs():
         mv = name.upper() if 'move' in p else b
         snd = p.get('sounds', (f"sx{p['base']}Launch", f"sx{p['base']}Die"))
         flags = '(rlpfMovable|rlpfActive|rlpfProjectileFast)' if p['fast'] else '(rlpfMovable|rlpfActive)'
+        if p.get('rev'):                         # 13/16 of a rocket's speed (_RLPMRev)
+            flags = '(rlpfMovable|rlpfActive|rlpfProjectileRev)'
         s += (f";\n;\t>>>   {name.upper()} ({MARK}: {p['note']})   <<<\n;\nmod{name}\n"
               f"\tdc.w\t0\n\tdc.w\t0\n\tdc.w\t<mos{mv}_MOVE\n\tdc.w\t<moa{mv}_MOVE\n\tdc.b\t0\n"
               f"\tdc.w\t<{die}\n\tdc.w\t0\n\tdc.w\t{p['damage']}\n\tdc.w\t<{snd[0]}\n"
@@ -842,7 +845,9 @@ _RLMSD2Aim4
 _RLMSD2RevNow
 	inc	r14				; (skips _RLMSD2Rev's address)
 	inc	r14
-	ibt	rRandomNum,#0			; Just woke up: fire if far enough
+	move	rStateCount,#{REV_NOTICE}	; Just woke up: come closer first
+	bra	_RLMSD2Rev5
+	nop
 _RLMSD2Rev
 	move	r1,#rloTObj			; Has Enemy Acquired Target?
 	with	r1
@@ -870,6 +875,7 @@ _RLMSD2Rev2
 	nop
 _RLMSD2Rev4
 	move	rStateCount,#{REV_THINK}
+_RLMSD2Rev5
 	with	r14				; Skip past Attack Data
 	add	#4
 	jmp	r11

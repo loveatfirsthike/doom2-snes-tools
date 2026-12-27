@@ -24,7 +24,7 @@ class StepError(Exception):
     pass
 
 
-def build(ep, rom=None, say=print, fresh=False):
+def build(ep, rom=None, say=print, fresh=False, edits='art_edits'):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith('PYTHON')}
     env.update(D2_EPISODE=str(ep), PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8', PYTHONHASHSEED='0')   # same ROM every time
     os.makedirs('build/doom2', exist_ok=True)
@@ -66,11 +66,11 @@ def build(ep, rom=None, say=print, fresh=False):
     say('Walls, monsters and items')
     py('doom2/doom2_art.py', wad, *f, '--fork', FORK)
     py('doom2/doom2_ssg.py', wad, *f, '--fork', FORK)
-    py('doom2/doom2_cast.py', *f)
+    py('doom2/doom2_cast.py', *f, '--edits', f'{edits}/D3')
     say('Levels')
     py('doom2/doom2_levels.py', wad, *f)
     say('Packing the pictures')
-    py('doom2/mkwall.py', *f, 'both', '--edits', f'art_edits/D{ep}')
+    py('doom2/mkwall.py', *f, 'both', '--edits', f'{edits}/D{ep}')
     m = amiga.Amiga(fx, f'build/doom2/amiga_e{ep}.log')
     say('Converting the levels')
     m.art(slots)
@@ -98,13 +98,14 @@ def main():
     ap.add_argument('episode', type=int, choices=(1, 2, 3))
     ap.add_argument('-o', '--rom')
     ap.add_argument('--fresh', action='store_true', help='start from an untouched copy of the DOOM-FX fork')
+    ap.add_argument('--edits', default='art_edits', help='folder with the pictures saved by the art editor')
     a = ap.parse_args()
     t = time.time()
 
     def say(s):
         print(f'[{time.time() - t:5.0f} s] {s}', flush=True)
     try:
-        say('Done: ' + build(a.episode, a.rom, say, a.fresh))
+        say('Done: ' + build(a.episode, a.rom, say, a.fresh, a.edits))
     except (StepError, amiga.ToolError) as e:
         sys.exit(f'== {e}')
 

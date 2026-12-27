@@ -621,8 +621,22 @@ _RLCF1750
 ''')
     out.append(s)
 
+    # missiles fly at half speed on their first step and at 16 from then on; the Revenant's at 13 (rlpfProjectileRev)
+    s = ca.Src(fx, 'rlprojectiles.a')
+    a = '\tadd\tr0\n\tinc\tr0\n;\tfrom\tr0\n\tsbk\n'
+    assert s.t.count(a) == 1
+    blk(s, 'revspeed', a, '\tlsr\t\t\t\t\t; rlpfProjectileRev?\n\tlsr\n\tbcc\t_RLPM4400\n\tnop\n'
+        '\tiwt\tr15,#<_RLPMRev\n\tnop\n_RLPM4400\n')
+    one = ('\tldw\t(r1)\n\tto\tr2\n\tadd\tr0\n\tfrom\tr2\n\tasr\n\tasr\n\tasr\n\twith\tr2\n\tsub\tr0\n\tasr\n'
+           '\twith\tr2\n\tsub\tr0\n\tfrom\tr2\n\tstw\t(r1)\n')
+    blk(s, 'revslow', '\tCACHEE\t_RLProjectilesMove\n',
+        f";\n;\t>>>   THE REVENANT'S MISSILE: 13/16 OF A ROCKET'S SPEED ({MARK})   <<<\n;\n_RLPMRev\n"
+        '\tmove\tr1,#rloVXY\n\twith\tr1\n\tadd\trObj\n' + one +
+        '\tmove\tr1,#rloVZ\n\twith\tr1\n\tadd\trObj\n' + one + '\tiwt\tr15,#<_RLPM4800\n\tnop\n')
+    out.append(s)
+
     if dm.ICON:                                  # MAP30: which rockets hurt the brain
-        s = ca.Src(fx, 'rlprojectiles.a')
+        out.remove(s)                            # the same file
         a = "\tmove\tr2,(<MVMLPtr)\t\t\t; Get Blocking Line's Flags\n"
         assert s.t.count(a) == 1
         blk(s, 'iconhit', a, '\tiwt\tr15,#<_RLPMIcon\n\tnop\n_RLPM5500\n')
@@ -741,6 +755,13 @@ _RU2XYUsed
 
     # launchers for the new projectiles, next to the fireball launcher (short branches)
     s = ca.Src(fx, 'rlenemies5.a')
+    # The attack list holds pairs (monster, attack routine). For a monster that lost its target between choosing
+    # its attack and carrying it out (an explosion in the same frame), the engine skipped only the first half and
+    # then took the routine's address for a monster: the GSU jumped to address 0, the rest of the frame's work
+    # (new wall list included) was dropped, and the picture broke or the game froze (MAP30, Arch-viles + rockets).
+    if '; Doom II: skip its routine too' not in s.t:
+        s.sub('\tbeq\t_RLEA2000\t\t\t; NO!  CAN\'T ATTACK!\n',
+              '\tbeq\t_RLEA8200\t\t\t; NO!  CAN\'T ATTACK!  ; Doom II: skip its routine too\n')
     blk(s, 'imagenames', '\tinclude\trlenemies.i\n', '\tinclude\trlimages.i\n')
     blk(s, 'launchers', ';\n;\t>>>   LAUNCH FIREBALL7 AT TARGET   <<<\n', dm.launchers(), before=True)
     blk(s, 'birth', '\tiwt\tr15,#<_RLEA8200+1\n\tinc\trEnemyAttacks\t\t\t; Move to Next Enemy Attack\n',
@@ -839,6 +860,30 @@ _RU2XYUsed
     if old in s.t:
         s.t = s.t.replace(old, new)
     assert new in s.t
+    # Circle strafing: one variable (PlayerMouseX) carried either the turning or the strafing speed, and the engine
+    # didn't turn while strafing. Now it is always the turning speed; the GSU knows the strafing speed itself.
+    if 'run and turn as if not strafing' not in s.t:
+        s.sub("\tand\t#(pjSTRAFELEFT|pjSTRAFERIGHT)\t; STRAFE?\n\tbeq\tCJY2200\t\t\t\t; No\n"
+              "\tldy\t#($03c0<<1)\t\t\t; Yes, Set Strafing Velocity\n\tsty\tITemp\n\tlda\tJOY1+1\n\tlsr\ta\n\tlsr\ta\n"
+              "\tmode\t'A!'\n\tstz\tPlayerMouseX\n\tbra\tCJY2400\n\tmode\t'a'\nCJY2200\n"
+              "\tlda\tPlayerJoy0\t\t\t; Previously STRAFING?\n\tand\t#(pjSTRAFELEFT|pjSTRAFERIGHT)\n"
+              "\tbeq\tCJY2220\t\t\t\t; No\n\tmode\t'A!'\t\t\t\t; Yes, Clear Strafing Velocity\n"
+              "\tstz\tPlayerMouseX\nCJY2220\n",
+              f"\t\t\t\t\t; {MARK}, circle strafing: turn as if not strafing\n")
+        s.sub("\tlda\tPlayerJoy\t\t\t; GSU JoyStick Bits\n\tand\t#(pjSTRAFELEFT|pjSTRAFERIGHT)\t; STRAFING While RUNNING?\n"
+              "\tbeq\tCJY2650\t\t\t\t; No\n;\n;\t>>>   RUN AND STRAFE   <<<\n;\n"
+              "\tpla\t\t\t\t\t; VELOCITY X *= 1.50\n\tsta\tPlayerMouseX\n\tcmp\t#$8000\n\tror\n\tclc\n"
+              "\tadc\tPlayerMouseX\n\tbra\tCJY2950\n",
+              f"\t\t\t\t\t; {MARK}, circle strafing: run and turn as if not strafing\n")
+    out.append(s)
+    s = ca.Src(fx, 'rlplayer2.a')
+    if 'circle strafing' not in s.t:
+        s.sub('_RLP2500\n\tmove\tr6,(<(PlayerMouseX+RLGSUSNESXVarsO))\n',
+              f'_RLP2500\n\tiwt\tr6,#($03c0<<1)\t\t\t; {MARK}, circle strafing: own speed (as before)\n'
+              '\tmove\tr0,r9\n\tmove\tr1,#pjRUN\t\t\t; running: 1.5 times\n\tand\tr1\n\tbeq\t_RLP2600\n\tnop\n'
+              '\tiwt\tr6,#(($03c0<<1)*3/2)\t\t; running\n_RLP2600\n')
+        s.sub("\tadd\tr1\n\tbra\t_RLP4000\t\t\t; Don't Rotate while STRAFING!\n;\tfrom\tr0\n\tsbk\n",
+              f'\tadd\tr1\n;\tfrom\tr0\n\tsbk\t\t\t\t\t; {MARK}: and rotate as well\n')
     out.append(s)
 
     s = pristine(fx, 'RLMSG.A')
@@ -961,6 +1006,8 @@ _RU2XYUsed
     # bigger levels (doom2_monsters.LIMIT_*): the sector table must stay first in RAM7D (RIPDOOM bakes its
     # address); the vertex table after it moves up, and doom2_objfix.py moves RIPDOOM's vertex pointers
     s = ca.Src(fx, 'rle.i')
+    s.after('rlpfProjectileFast\tequ\t$01\t\t\t; Projectile is FAST\n',
+            f'rlpfProjectileRev\tequ\t$02\t\t\t; Projectile is a REVENANT\'S ({MARK})\n', 'rlpfProjectileRev')
     for name, val in (('MaxRLVertexes', dm.LIMIT_VERTEXES), ('MaxRLSectors', dm.LIMIT_SECTORS),
                       ('MaxRLLines', dm.LIMIT_LINES)):
         s.t, n = re.subn(rf'^({name}\t+equ\t)\d+', rf'\g<1>{val}', s.t, count=1, flags=re.M)
@@ -1042,6 +1089,12 @@ _RU2XYUsed
           '\tmove\tr15,r0\n\tinc\trAreaPtr\n'
           f'_RBN1900\t\t\t\t\t; {MARK}: list full, back to the caller\n'
           '\tdec\trBSPStack\n\tdec\trBSPStack\n\tto\tr15\n\tldw\t(rBSPStack)\n\tnop\n')
+    # A part of the map (bounding box in the BSP tree) with the player exactly on its east or south edge counted as
+    # outside it; from its corner it was never in view and its walls were missing (MAP29B's first teleporter).
+    s.sub('\tfrom\trPt2Y\t\t\t\t; @CMP@\n;\tto\tr0\n\tsub\trViewY\n\tbge\t_RBSGHI\n',
+          f'\tfrom\trViewY\t\t\t\t; {MARK}: on the edge is inside\n;\tto\tr0\n\tsub\trPt2Y\n\tblt\t_RBSGHI\n')
+    s.sub('_RBSEF\n;\tfrom\tr0\n\tcmp\trPt2X\n\tbge\t_RBSF\t\t\t\t; <F>\n',
+          f'_RBSEF\n\tfrom\trPt2X\t\t\t\t; {MARK}: on the edge is inside\n\tcmp\tr0\n\tblt\t_RBSF\t\t\t\t; <F>\n')
     out.append(s)
     s = pristine(fx, 'rlsegs4.a')
     s.sub('_RLAddVSeg800\n',

@@ -578,9 +578,11 @@ def fits(l):
 SPLITS = os.path.join(ROOT, 'build', 'doom2', 'splits')
 # What split_map's search found: map -> (start of the input's checksum, parts, seed). Saves trying every seed;
 # a changed map is searched again (the log shows "seed": the last line with OK is the winner).
-SPLIT_PICKS = {'MAP13': ('2c96b2a467', 2, 3), 'MAP14': ('ed7c552fd1', 2, 1), 'MAP15': ('0c632780ab', 2, 0),
+SPLIT_PICKS = {'MAP13': ('2c96b2a467', 2, 3), 'MAP15': ('0c632780ab', 2, 0),
                'MAP17': ('7651fbf550', 2, 13), 'MAP19': ('d6e46d8a82', 2, 2), 'MAP24': ('98bdd1748c', 2, 19),
                'MAP29': ('3b99073a00', 2, 24)}
+# maps cut by hand: map -> (start of the input's checksum, function)
+HAND_SPLITS = {'MAP14': ('ed7c552fd1', 'split_inmost')}
 
 
 # things a later part must not repeat when it overlaps an earlier one: monsters and pickups (the player
@@ -671,6 +673,175 @@ def _seam_texture(part):
     return dict(part, SIDEDEFS=bytes(sd))
 
 
+def _solid_shut(part, st, pn):
+    """Walls towards a sector without any room (floor = ceiling, nothing opens it: what the cut left of a door or
+    a neighbour) become plain solid walls. The engine drew the lower and upper half of such a wall separately and
+    lost one of them from close by (MAP29B's first room: a view out of the map)."""
+    import heretic_progress as hp
+    import nodebuild
+    m = hp.Map(part)
+    lines = [list(l) for l in m.lines]
+    used = {m.side_sec(sd) for l in lines if l[3] for sd in l[5:] if sd != 0xFFFF}
+    shut = {s for s, x in enumerate(m.secs) if x[0] >= x[1] and not x[6] and s not in used}
+    sd = bytearray(part['SIDEDEFS'])
+    none = b'-\0\0\0\0\0\0\0'
+    out, n = [], 0
+    for l in lines:
+        s1, s2 = m.side_sec(l[5]), None if l[6] == 0xFFFF else m.side_sec(l[6])
+        if s2 is None or (s1 in shut) == (s2 in shut):
+            out.append(l)
+            continue
+        keep, room = (l[6], s2) if s1 in shut else (l[5], s1)
+        if m.secs[room][3].startswith(b'F_SKY'):             # low walls under the open sky: seen over
+            out.append(l)
+            continue
+        tex = [bytes(sd[keep * 30 + o:keep * 30 + o + 8]) for o in (20, 12, 4)]
+        tex = next((t for t in tex if t.rstrip(b'\0') not in (b'', b'-')), None)
+        if tex is None:
+            out.append(l)
+            continue
+        sd[keep * 30 + 4:keep * 30 + 28] = none + none + tex
+        v1, v2 = (l[1], l[0]) if s1 in shut else (l[0], l[1])
+        out.append([v1, v2, (l[2] & ~0x04) | 0x01, 0, 0, keep, 0xFFFF])
+        n += 1
+    if not n:
+        return part
+    st[(pn, 'walls made solid')] += n
+    lumps = {k: v for k, v in part.items() if k in ('THINGS', 'SECTORS', 'VERTEXES')}
+    lumps['SIDEDEFS'] = bytes(sd)
+    lumps['LINEDEFS'] = b''.join(struct.pack('<7H', *l) for l in out)
+    return {k: v for k, v in nodebuild.build(lumps).items() if not k.startswith('_')}
+
+
+def _live_teleports(part, st, pn):
+    """Teleporters whose destination lies in another part of the map lead to the part's start instead (MAP29B's
+    lava pit had no other way out)."""
+    import heretic_progress as hp
+    m = hp.Map(part)
+    dest = {}
+    for x, y, a, t, f in m.things:
+        if t == 14 and m.sector_at(x, y) is not None:
+            dest[m.secs[m.sector_at(x, y)][6]] = (x, y)
+    start = next(((x, y) for x, y, a, t, f in m.things if t == 1), None)
+    dead = [i for i, l in enumerate(m.lines) if l[3] in (39, 97) and l[4] not in dest]
+    if not dead or not dest or start is None:
+        return part
+    tag = min(dest, key=lambda g: (dest[g][0] - start[0]) ** 2 + (dest[g][1] - start[1]) ** 2)
+    ld = bytearray(part['LINEDEFS'])
+    for i in dead:
+        struct.pack_into('<H', ld, i * 14 + 8, tag)
+    st[(pn, 'teleporters led back')] += len(dead)
+    return dict(part, LINEDEFS=bytes(ld))
+
+
+def split_inmost(red):
+    """MAP14 cut by hand. The searched cut ran through a hidden lift in the moat: part 2 began in the moat with no way
+    out, and the big doors of part 1 opened on walls. Here part 1 is the whole key hunt (castle, blue key court, temple,
+    red key, red door) and ends just past the bars that the red door's switch lowers, on the only way to the exit
+    temple. Part 2 is that temple. Nobody ever has to go back."""
+    import heretic_progress as hp
+    import heretic_split as hs
+    red = _plain_lines(red, {10, 12})
+    m = hp.Map(red)
+    temple = set(range(78, 97)) | {99, 100, 101, 102, 103, 105} | set(range(109, 125)) | {110, 128}
+    gone = {15, 126, 30, 98, 97, 55, 111, 110}         # window and lifts through the wall between the two
+    unreached = set(range(len(m.secs))) - hp.check(m)['reach']
+    bars = {107, 108}                                   # in the corridor (81), right behind the way in (104)
+    # ---- part 1: the corridor's first 32 units with the bars become their own sector, then the exit
+    lumps = dict(red)
+    secs, verts = bytearray(red['SECTORS']), bytearray(red['VERTEXES'])
+    sides, lines = bytearray(red['SIDEDEFS']), bytearray(red['LINEDEFS'])
+    porch, out = len(m.secs), len(m.secs) + 1
+    secs += secs[81 * 26:82 * 26] * 2
+    v0 = len(m.verts)
+    for x, y in ((2976, 640), (3072, 640), (3072, 608), (2976, 608)):
+        verts += struct.pack('<hh', x, y)
+    va, vb = m.verts.index((2976, 688)), m.verts.index((3072, 688))
+    wall = None
+    for i, (v1, v2, fl, sp, tg, s1, s2) in enumerate(m.lines):
+        if s2 == 0xFFFF:
+            continue
+        a, b = m.side_sec(s1), m.side_sec(s2)
+        if {a, b} == {81, 104} or (81 in (a, b) and bars & {a, b}):
+            struct.pack_into('<H', sides, (s1 if a == 81 else s2) * 30 + 28, porch)
+        elif 81 in (a, b) and wall is None and 109 in (a, b):
+            wall = bytes(sides[s1 * 30:s1 * 30 + 30])
+    tex = next(bytes(sides[s1 * 30 + 20:s1 * 30 + 28]) for v1, v2, fl, sp, tg, s1, s2 in m.lines
+               if s2 == 0xFFFF and m.side_sec(s1) == 81)
+
+    def side(sector, mid):
+        sides.extend(struct.pack('<hh8s8s8sH', 0, 0, b'-', b'-', mid, sector))
+        return len(sides) // 30 - 1
+
+    def line(a, b, front, back=None):                   # front = the right-hand side of a -> b
+        s1 = side(front, tex if back is None else b'-')
+        s2 = 0xFFFF if back is None else side(back, b'-')
+        lines.extend(struct.pack('<HHHHHHH', a, b, 1 if back is None else 4, 0, 0, s1, s2))
+    w, e, se, sw = v0, v0 + 1, v0 + 2, v0 + 3
+    line(vb, e, porch)
+    line(w, va, porch)
+    line(e, w, porch, out)
+    line(e, se, out)
+    line(se, sw, out)
+    line(sw, w, out)
+    lumps.update(SECTORS=bytes(secs), VERTEXES=bytes(verts), SIDEDEFS=bytes(sides), LINEDEFS=bytes(lines))
+    m1 = hp.Map(lumps)
+    keep = (set(range(len(m.secs))) - temple - gone - unreached) | {104, porch} | bars
+    one, _ = hs.make_part(lumps, m1, keep, [(porch, out)])
+    # ---- part 2: starts just past the bars, which are down, with both keys at hand. The way out of its moat was round
+    # through part 1: a piece of the entrance walkway becomes a lift that Use calls from the moat on either side
+    red = _walkway_lift(red, m, 81, {109: 2976, 80: 3072}, 564, 500, 10)
+    lift = len(m.secs)
+    m = hp.Map(red)
+    two, _ = hs.make_part(red, m, (temple | bars | {104, 125, 127, lift}) - gone - {103, 104, 105},
+                          start=(3024, 624, 270), give_keys=('blue', 'red'), earlier=keep)
+    return [one, two]
+
+
+def _walkway_lift(l, m, walk, moats, y1, y0, tag):
+    """The stretch y0..y1 of a north-south walkway (sector walk, between the moats {sector: x of the shared line})
+    becomes a sector of its own with this tag, and Use on its sides from the moat (62) works it."""
+    secs, verts = bytearray(l['SECTORS']), bytearray(l['VERTEXES'])
+    sides, lines = bytearray(l['SIDEDEFS']), bytearray(l['LINEDEFS'])
+    new = len(m.secs)
+    s = bytearray(secs[walk * 26:walk * 26 + 26])
+    struct.pack_into('<HH', s, 22, 0, tag)
+    secs += s
+    corner = {}
+    for x in sorted(moats.values()):
+        for y in (y0, y1):
+            corner[x, y] = len(verts) // 4
+            verts += struct.pack('<hh', x, y)
+
+    def side(old, sector):
+        sides.extend(sides[old * 30:old * 30 + 28] + struct.pack('<H', sector))
+        return len(sides) // 30 - 1
+    for moat, x in moats.items():
+        i = next(i for i, (v1, v2, fl, sp, tg, a, b) in enumerate(m.lines) if b != 0xFFFF and m.side_sec(a) == moat
+                 and m.side_sec(b) == walk and m.verts[v1][0] == m.verts[v2][0] == x
+                 and min(m.verts[v1][1], m.verts[v2][1]) <= y0 and max(m.verts[v1][1], m.verts[v2][1]) >= y1)
+        v1, v2, fl, sp, tg, a, b = m.lines[i]
+        first, last = (y1, y0) if m.verts[v1][1] > m.verts[v2][1] else (y0, y1)
+        p, q = corner[x, first], corner[x, last]
+        struct.pack_into('<H', lines, i * 14 + 2, p)
+        lines += struct.pack('<HHHHHHH', p, q, fl, 62, tag, side(a, moat), side(b, new))
+        lines += struct.pack('<HHHHHHH', q, v2, fl, sp, tg, side(a, moat), side(b, walk))
+    xa, xb = sorted(moats.values())
+    plain = next(b for v1, v2, fl, sp, tg, a, b in m.lines if b != 0xFFFF and m.side_sec(b) == walk)
+    for y, front, back in ((y1, new, walk), (y0, walk, new)):       # west to east: the right-hand side is south
+        lines += struct.pack('<HHHHHHH', corner[xa, y], corner[xb, y], 4, 0, 0, side(plain, front), side(plain, back))
+    return dict(l, SECTORS=bytes(secs), VERTEXES=bytes(verts), SIDEDEFS=bytes(sides), LINEDEFS=bytes(lines))
+
+
+def _plain_lines(l, tags):
+    """The map without the line specials that work these tags."""
+    b = bytearray(l['LINEDEFS'])
+    for j in range(0, len(b), 14):
+        if struct.unpack_from('<H', b, j + 8)[0] in tags:
+            struct.pack_into('<HH', b, j + 6, 0, 0)
+    return dict(l, LINEDEFS=bytes(b))
+
+
 def split_map(name, red, max_parts=3, seeds_max=40):
     """Over-limit map -> [part lumps] (play order) with the Heretic splitter (heretic_split.py: seams at
     doors/narrow links, each part ends in an exit to the next, keys carried over), or None. The best-scoring
@@ -682,6 +853,11 @@ def split_map(name, red, max_parts=3, seeds_max=40):
     import heretic_splitplan as sp
     import nodebuild
     key = hashlib.sha1(b''.join(red[k] for k in ('THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SECTORS'))).hexdigest()
+    if key.startswith(HAND_SPLITS.get(name, ('no', None))[0]):
+        parts = globals()[HAND_SPLITS[name][1]](red)
+        print(f'{name}: cut by hand, {[counts(p) for p in parts]}')
+        assert all(fits(p) for p in parts), f'{name}: too big'
+        return parts
     cache = os.path.join(SPLITS, f'{name}.pkl')
     if os.path.exists(cache):
         d = pickle.load(open(cache, 'rb'))
@@ -945,6 +1121,8 @@ def build_wad(ep, maps, split=True):
             _drop_repeats(parts, stats_split)
             for pn in list(parts)[1:]:
                 parts[pn] = _face_open(parts[pn], stats_split, pn)
+            for pn in parts:
+                parts[pn] = _solid_shut(_live_teleports(parts[pn], stats_split, pn), stats_split, pn)
         st_mon = collections.Counter()
         if m not in PC_MAPS:
             restore_pc_monsters(m, parts, st_mon)

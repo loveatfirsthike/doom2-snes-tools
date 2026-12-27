@@ -3,7 +3,7 @@
 Writes doom2-fx/HD2/DOOM/1.666/WAD.DATA/LEVELS/<slot>/<lumps> for RIPDOOM:
   THINGS    Doom II-only things -> engine types (Super Shotgun -> shotgun slot, which is the
             Super Shotgun now). Unknown -> dropped. New monsters (NEW_MONSTERS) are left out of
-            RIPDOOM's input and written as finished engine records to build/doom2/extra/<slot>.bin;
+            RIPDOOM's input and written as finished engine records to build/doom2/extra_e<N>/<slot>.bin;
             doom2_objfix.py adds them to RIPDOOM's OBJECTS output.
   LINEDEFS  specials without an engine handler -> 0 (listed); vanilla flag bits only.
   SIDEDEFS  see-through middle textures removed from two-sided lines (the engine draws them solid).
@@ -33,7 +33,7 @@ RIPDOOM_THINGS = hc.RIPDOOM_THINGS
 # Doom II monsters the engine has but RIPDOOM doesn't: WAD type -> engine object type (rlobjects.i)
 NEW_MONSTERS = dm.NEW_MONSTER_THINGS      # Chaingunner, Revenant, Mancubus, Arachnotron -> engine types
 ENEMY_ATTR = 0xE8            # RIPDOOM's RL flag byte for enemies (WADtoRLOBJECTNUMS $00e8)
-EXTRA_DIR = os.path.join('build', 'doom2', 'extra')
+EXTRA_DIR = os.path.join('build', 'doom2', f'extra_e{dm.EPISODE}')   # one per episode: they may be built at the same time
 # Fallback if a new monster ever has to go through RIPDOOM: map it to Computer Map (2026), drop real
 # Computer Maps, and run doom2_objfix.py --placeholder.
 D2_THINGS = {
@@ -95,7 +95,7 @@ LINE_MAP = {
 # 'normal'): 17 = fire flicker (Doom 1.666+)
 SECTOR_MAP = {17: 0}
 # switches RIPDOOM can't convert -> slot of the engine's switch table (doom2_engine.SWITCH_CODE). RIPDOOM gets a
-# plain line; doom2_objfix.py then writes type, tag and the usable flag from build/doom2/extra/<slot>.lin
+# plain line; doom2_objfix.py then writes type, tag and the usable flag from build/doom2/extra_e<N>/<slot>.lin
 # PSX switch textures with the switch in the bottom half: on a wall up to 80 high, pegged to the top, it would be
 # cut off (the PC texture has it in the top half), so these walls get the lower-unpegged flag
 LOW_SWITCHES = ('SW1NEW33', 'SW1NEW34', 'SW1NEW39', 'SW1NEW70', 'SW1RUST', 'SW1STEEL', 'SW1METAL', 'SW1MET')
@@ -115,6 +115,8 @@ MAP_FIXES = {
     'MAP17B': {'sector_floor': {59: 80, 60: 80, 63: 64}},
     # ledges 43 and 42 (-32) lie across the lake (-64): now a 24 step up from it instead of a PC running jump
     'MAP19B': {'sector_floor': {11: -56}},
+    # the slime pit under the first bridge (112 deep, its way out lies in part 1): shallow enough to step out of
+    'MAP24B': {'sector_floor': {0: -24}},
     'MAP01': {
         # rocket launcher secret: a 64x64 platform (sector 20, floor 72) in a floor-40 room had to be
         # dropped onto. Lower it to step height and make every edge the W1 "open secret" trigger.
