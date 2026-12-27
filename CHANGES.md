@@ -57,6 +57,7 @@ perfect one now has a fair way across. No route was removed.
 
 | Change | Why | What it does for the game |
 |---|---|---|
+| **No thin line above the sky** | The sky's top row was a filler colour that the converter needs while packing | The sky reaches the edge of the screen, as in Doom II |
 | **No stray line on top of walls** | Rounding could leave one screen row, which got the picture's bottom row | Clean seams, most of all across the Icon's face |
 | **Doom II title, intermission, level names and status bar icons** | SNES Doom shows Doom's | Each cartridge names its episode on the title screen |
 | **Story text screens** after MAP06, MAP11, MAP20 and MAP30, with *D_READ_M* | Doom II's story lives there | Every cartridge ends with a proper ending |

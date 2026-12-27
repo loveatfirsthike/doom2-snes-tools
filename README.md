@@ -12,6 +12,12 @@ behind SNES Doom (1995), with Doom II's monsters, Super Shotgun, music and story
 > **No game is included, and none will be.** There is no ROM, WAD, map, picture, sound or story text in
 > this repository, and please don't ask for them in the issues. You need your own legally obtained files.
 
+> ### Just want to play? Use the Builder
+> **There is a new, much easier way.** Download **Doom-II-SNES-Builder.zip** from the
+> [Releases](https://github.com/loveatfirsthike/doom2-snes-tools/releases), unpack it, drop your own files on its
+> window and press **Build**. No Amiga, no Kickstart or Workbench, nothing to install, and about two minutes per episode.
+> The rest of this page is for people who want to change the project or build on it.
+
 - [CHANGES.md](CHANGES.md): everything changed for the SNES, and why
 - [COMPROMISES.md](COMPROMISES.md): what had to give, and why
 - [CREDITS.md](CREDITS.md): the many people this stands on
@@ -23,7 +29,7 @@ Windows 10 or 11, about 2 GB of free disk space, and:
 | What | Where it goes in this folder |
 |---|---|
 | **Doom II**: the original PC `DOOM2.WAD`, version 1.9 (14,943,400 bytes, MD5 `30e3c2d0350b67bfbf47271970b74b2f`). Other editions are untested | `Doom II/DOOM2.WAD` |
-| **[PSX Doom CE](https://www.moddb.com/mods/doom-ce) 4.0.0, full version** (Episodes 2 and 3, and the story texts of all three) | unpacked in `Doom II/PSXDOOM.CE-4.0.0/`. Used: `PSXDOOM.CE.zip`, `PSXDOOM.CE.Maps.LostLevels.zip`, `game_support.pk3` |
+| **[PSX Doom CE](https://www.moddb.com/mods/doom-ce/downloads/psx-doom-ce-400-full-download) 4.0.0, full version** (Episodes 2 and 3, and the story texts of all three) | unpacked in `Doom II/PSXDOOM.CE-4.0.0/`. Used: `PSXDOOM.CE.zip`, `PSXDOOM.CE.Maps.LostLevels.zip`, `game_support.pk3` |
 | **[SunlitSpace542's DOOM-FX fork](https://github.com/Sunlitspace542/DOOM-FX)**, commit `bc5ff3e` ([zip](https://github.com/Sunlitspace542/DOOM-FX/archive/bc5ff3e33838e7c39fb16ca82fdac4c8a8620f58.zip)) | `DOOM-FX-master/DOOM-FX-master_community_fork/` (so that `HD/`, `HD2/`, `HD3/` and `ACCESS/` are directly inside) |
 | **[WinUAE](https://www.winuae.net/) 6.1.0**, 64-bit zip version | `WinUAE6100_x64/` |
 | **Amiga Kickstart 3.1** (A4000) and the **Workbench 3.1** disks: Workbench, Extras, Fonts, Locale, Storage. Still copyrighted | anywhere |
@@ -34,9 +40,23 @@ Windows 10 or 11, about 2 GB of free disk space, and:
 DOOM-FX only builds with its original Amiga tools. You never have to touch the Amiga: the scripts start it, run it
 minimised and close it again.
 
-## Building
+## Building without the Amiga
 
-Run everything in *Git Bash*, from this folder.
+`tools/amirun/amirun.c` runs DOOM-FX's original Amiga tools directly on Windows: a small 68000 processor and the few
+AmigaDOS calls they need. WinUAE, Kickstart, Workbench and Git are not needed for this route, only a C compiler once
+([MSYS2](https://www.msys2.org/) MinGW-w64):
+
+```sh
+gcc -O2 -static -o tools/amirun/amirun.exe tools/amirun/amirun.c -lm
+py tools/doom2/build.py 1
+```
+
+(`2` and `3` for the other episodes; `--fresh` starts from an untouched copy of the fork.) `py tools/builder/package.py`
+makes the Builder's zip. The ROMs are byte for byte the same as with the route below.
+
+## Building with the emulated Amiga
+
+The original route, with partial builds for quick changes. Run everything in *Git Bash*, from this folder.
 
 **1. Set up the Amiga** (once; the names are examples, `.adf` or `.zip`):
 

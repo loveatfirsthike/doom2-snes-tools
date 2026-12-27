@@ -68,9 +68,12 @@ def main():
             for p, addr, bank in strips(n):
                 assert not (bank == 1 and addr < SKY_HI and addr + h > SKY_LO), (n, hex(addr))
     # 2. the sky itself, column-major, each column stored bottom-up
-    im = ILBM.read(open(os.path.join(a.fx, 'HD2', 'DOOM', '1.666', 'IFF', 'WALLS', '_SKY1'), 'rb').read())
-    px = np.frombuffer(im.pixels, np.uint8).reshape(im.h, im.w)
+    sky = os.path.join(a.fx, 'HD2', 'DOOM', '1.666', 'IFF', 'WALLS', '_SKY1')
+    im = ILBM.read(open(sky, 'rb').read())
+    px = np.frombuffer(im.pixels, np.uint8).reshape(im.h, im.w).copy()
     assert px.shape == (128, 128)
+    if os.path.exists(sky + '.top'):         # the real top row, where a filler colour stood while packing
+        px[0] = np.frombuffer(open(sky + '.top', 'rb').read(), np.uint8)
     data[1][0:0x4000] = px[::-1, :].T.tobytes()
     for n in sky_walls:
         for c, (p, _, _) in enumerate(strips(n)):

@@ -576,6 +576,11 @@ def fits(l):
 
 
 SPLITS = os.path.join(ROOT, 'build', 'doom2', 'splits')
+# What split_map's search found: map -> (start of the input's checksum, parts, seed). Saves trying every seed;
+# a changed map is searched again (the log shows "seed": the last line with OK is the winner).
+SPLIT_PICKS = {'MAP13': ('2c96b2a467', 2, 3), 'MAP14': ('ed7c552fd1', 2, 1), 'MAP15': ('0c632780ab', 2, 0),
+               'MAP17': ('7651fbf550', 2, 13), 'MAP19': ('d6e46d8a82', 2, 2), 'MAP24': ('98bdd1748c', 2, 19),
+               'MAP29': ('3b99073a00', 2, 24)}
 
 
 # things a later part must not repeat when it overlaps an earlier one: monsters and pickups (the player
@@ -683,13 +688,19 @@ def split_map(name, red, max_parts=3, seeds_max=40):
         if d.get('key') == key:
             print(f'{name}: split cached ({len(d["parts"])} parts)')
             return d['parts']
+    pick = SPLIT_PICKS.get(name)
+    if pick and not key.startswith(pick[0]):
+        print(f'{name}: the map is not the one its split was chosen for, searching again')
+        pick = None
     m = hp.Map(red)
     full = hp.check(m)
     w, doors = hs.seam_weights(m)
-    for nparts in range(2, max_parts + 1):
+    for nparts in [pick[1]] if pick else range(2, max_parts + 1):
         best = None
         cands = sp.door_seeds(m, full, nparts) + sp.seeds(m, full, w, nparts)
         for i, lab in enumerate(cands[:seeds_max]):
+            if pick and i != pick[2]:
+                continue
             ok, infos = hs.plan_parts(red, m, lab, nparts, full['order'], doors, free=full['free'])
             if not ok:
                 continue
@@ -884,10 +895,30 @@ def restore_pc_monsters(pc_map, parts, st):
         parts[pn] = dict(parts[pn], THINGS=bytes(things[pn]))
 
 
-def build_wad(ep, maps, split=True):
-    import heretic_art as H
+def prepare_map(m, split):
+    """The slow part of one map, in its own process: convert, reduce, split if it is over the limits.
+    -> (map, reduced lumps, parts or None, what it printed)"""
+    import contextlib
+    import io
     import heretic_reduce as hr
     import nodebuild
+    doomify_heretic_tools()
+    text = io.StringIO()
+    with contextlib.redirect_stdout(text):
+        lumps, stats = convert(m)
+        if m in PC_MAPS:                  # small, and doom2_icon looks sectors up by tag: as it is
+            red = {k: v for k, v in nodebuild.build(lumps).items() if not k.startswith('_')}
+            rep = dict(merged=0, flattened=0, voided=0)
+        else:
+            red, rep = hr.reduce_map(nodebuild.build(lumps))
+        print(f'MAP{m:02d}: {counts(red)}, merged {rep["merged"]} flattened {rep["flattened"]} voided {rep["voided"]}')
+        got = split_map(f'MAP{m:02d}', red) if split and not fits(red) else None
+    return m, red, got, text.getvalue()
+
+
+def build_wad(ep, maps, split=True):
+    import concurrent.futures
+    import heretic_art as H
     doomify_heretic_tools()
     pc = H.Wad(PC_WAD)
     pctex = H.textures(pc)
@@ -896,19 +927,14 @@ def build_wad(ep, maps, split=True):
     # ---- maps
     out_maps, used_tex, used_flats, skipped, split_of = {}, set(), set(), [], {}
     stats_split = collections.Counter()
-    for m in maps:
-        lumps, stats = convert(m)
-        if m in PC_MAPS:                  # small, and doom2_icon looks sectors up by tag: as it is
-            red = {k: v for k, v in nodebuild.build(lumps).items() if not k.startswith('_')}
-            rep = dict(merged=0, flattened=0, voided=0)
-        else:
-            red, rep = hr.reduce_map(nodebuild.build(lumps))
+    with concurrent.futures.ProcessPoolExecutor(max(1, min(len(maps), (os.cpu_count() or 2) - 2))) as ex:
+        ready = list(ex.map(prepare_map, maps, [split] * len(maps)))
+    for m, red, got, text in ready:
+        print(text, end='', flush=True)
         c = counts(red)
-        print(f'MAP{m:02d}: {c}, merged {rep["merged"]} flattened {rep["flattened"]} voided {rep["voided"]}')
         if fits(red):
             parts = {f'MAP{m:02d}': red}
         else:
-            got = split_map(f'MAP{m:02d}', red) if split else None
             if not got:
                 skipped.append((m, c))
                 continue

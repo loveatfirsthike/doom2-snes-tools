@@ -374,7 +374,8 @@ def main():
         open(os.path.join(DIFF, 'WALLS', t), 'wb').write(H.ilbm(tw, th, px, rl))
         cs = [pal[c] for row in img for c in row if c >= 0]
         avg[t] = tuple(sum(c[i] for c in cs) / len(cs) for i in range(3))
-    # sky (see heretic_art.py: top row sealed with an unused slot so MKWALL cannot overlap columns)
+    # sky (see heretic_art.py: top row sealed with an unused slot so MKWALL cannot overlap columns; the real row goes
+    # into _SKY1.top, and mkwall.py puts it back once everything is packed)
     sw, sh, _ = texs['SKY1']
     sky = H.compose(w, texs['SKY1'])
     step = max(1, sw // 128)
@@ -384,6 +385,7 @@ def main():
     mean_top = tuple(sum(c[i] for c in top) / 128 for i in range(3))
     seal = min((s for s in range(1, 256) if s not in used_sky),
                key=lambda s: sum((rl[s][i] - mean_top[i]) ** 2 for i in range(3)))
+    open(os.path.join(DIFF, 'WALLS', '_SKY1.top'), 'wb').write(bytes(spx[:128]))
     spx[:128] = [seal] * 128
     for sk in ('_SKY1', '_SKY2'):
         open(os.path.join(DIFF, 'WALLS', sk), 'wb').write(H.ilbm(128, min(128, sh), spx, rl))

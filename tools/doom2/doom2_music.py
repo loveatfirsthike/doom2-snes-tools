@@ -17,6 +17,7 @@ usage: py -I tools/doom2/doom2_music.py "Doom II/DOOM2.WAD" --out build/doom2/mu
 """
 import os
 import sys
+import zlib
 
 import numpy as np
 
@@ -130,19 +131,69 @@ def notes_cut(m):
     return out, cut
 
 
+# What fit_cut's search found, so a build doesn't repeat it: CRC of the MUS lump -> (fraction kept or None,
+# instruments swapped, tempo, lower-rate waves). Any other song is searched. After changing the bank or the
+# allocation, empty this table and fill it again from mod['frac'], ['substituted'], ['tempo'], ['shrink'].
+FIT_PICKS = {
+    4031118313: (None, {}, 0, False),                                            # D_ADRIAN
+    1912305463: (None, {}, 0, False),                                            # D_AMPIE
+    1724221106: (None, {}, 0, False),                                            # D_BETWEE
+    1506199107: (None, {}, 0, False),                                            # D_COUNT2
+    1790365518: (0.5, {41: 47, 49: 47, 50: 47, 45: 61, 44: 79}, 0, True),        # D_DDTBL2
+    1654022383: (0.5, {41: 47, 49: 47, 50: 47, 45: 61, 44: 79}, 0, True),        # D_DDTBLU
+    2493633801: (None, {}, 0, True),                                             # D_DEAD
+    3965847832: (None, {}, 0, True),                                             # D_DM2INT
+    1001528122: (None, {}, 0, False),                                            # D_DM2TTL
+    708387715: (None, {43: 42}, 192, True),                                      # D_DOOM
+    1892727343: (None, {}, 0, False),                                            # D_EVIL
+    4078770980: (None, {}, 0, False),                                            # D_IN_CIT
+    466671311: (None, {}, 160, True),                                            # D_MESSAG
+    1347723990: (None, {}, 0, False),                                            # D_OPENIN
+    4251702733: (0.85, {67: 61, 41: 47, 44: 79}, 0, True),                       # D_READ_M
+    1316964284: (None, {}, 0, False),                                            # D_ROMER2
+    3632054032: (None, {}, 0, False),                                            # D_RUNNI2
+    1522228301: (None, {}, 160, True),                                           # D_SHAWN
+    1308255945: (None, {}, 0, False),                                            # D_STALKS
+    1042381665: (None, {}, 192, True),                                           # D_TENSE
+    2079644863: (None, {50: 47, 43: 42, 60: 79, 59: 61}, 192, True),             # D_THEDA2
+}
+_pick = {}
+_compress, _seen = M.compress, {}
+
+
+def compress_once(melodies):
+    """The tries with full and with lower-rate waves have the same notes: compress them once."""
+    key = tuple(bytes(m) for m in melodies)
+    if key not in _seen:
+        _seen.clear()
+        _seen[key] = _compress(melodies)
+    return _seen[key]
+
+
+M.compress = compress_once
 _fit = M.fit
 
 
 def fit_cut(name, mdata, song_no, voices, donors):
     """Whole song if it fits with at most MAX_SUBST instruments swapped; else the longest cut that does."""
-    best = None
+    best, pick = None, _pick.get('now')
     try:
+        if pick:                            # the settings an earlier search ended with
+            _cut['frac'], drop, tempo, shrink = pick
+            mod = M.build_module(name, mdata, song_no, voices, donors, drop, tempo)
+            mod['shrink'] = shrink
+            mod['layout'], mod['substituted'], mod['frac'] = M.layout(mod, donors), dict(drop), pick[0]
+            if mod['layout']['ok']:
+                if pick[0]:
+                    print(f'{name}: looped after the first {int(pick[0] * 100)}%')
+                return mod
         for f in (None,) + CUTS:
             _cut['frac'] = f
             try:
                 mod = _fit(name, mdata, song_no, voices, donors)
             except SystemExit:
                 continue
+            mod['frac'] = f
             n = len(set(mod['substituted']) - DRUMS)
             if best is None or n < best[2]:
                 best = (f, mod, n)
@@ -160,7 +211,20 @@ def fit_cut(name, mdata, song_no, voices, donors):
 M.notes_from_mus = notes_cut
 M.fit = fit_cut
 
+def song_job(job):
+    """The slow part of one song, in its own process."""
+    name, _, song_no, voices = job
+    donors = M.Donors(sm.Blob.load('DOOM-FX-master/DOOM-FX-master_community_fork/HD2/REALITY2/DATA/MUSIC'))
+    lump = M.mus.read_wad(sys.argv[1])[name]
+    _pick['now'] = FIT_PICKS.get(zlib.crc32(lump))
+    return name, M.fit(name, M.mus.parse(lump), song_no, voices, donors)
+
+
 if __name__ == '__main__':
+    import concurrent.futures
     if '--out' not in sys.argv:
         sys.argv += ['--out', 'build/doom2/music']
+    with concurrent.futures.ProcessPoolExecutor(max(1, min(len(M.SLOTS), (os.cpu_count() or 2) - 2))) as ex:
+        _mods = dict(ex.map(song_job, [(n, m, i, 7) for n, m, i in M.SLOTS]))
+    M.fit = lambda name, mdata, song_no, voices, donors: _mods[name]
     M.main()

@@ -283,6 +283,30 @@ def hand_edit(edits, sub, name, rows, w, h):
     return [b[y * w:y * w + w] for y in range(h)], True
 
 
+def unseal_sky(fx, sky, others, banks):
+    """The sky's top row was one unused colour while packing (no column may overlap another); its real colours, from
+    _SKY1.top, go in here. Left alone if any other picture uses one of those bytes."""
+    top = amiga_path(fx, sky[2]) + '.top'
+    if not os.path.exists(top):
+        return
+    top, h = open(top, 'rb').read(), sky[4]
+    at = [(b, o + h - 1) for b, o in map(banks.find, sky[5])]
+    b, last = at[0][0], at[-1][1]
+    if len(top) != len(at) or at != [(b, h * (x + 1) - 1) for x in range(len(at))]:
+        raise SystemExit('MKWALL: the sky is not in one piece')
+    used = set()
+    for p in others:
+        for s in set(p[5]):
+            c, o = banks.find(s)
+            if c == b and o <= last:
+                used.update(range(o, o + len(s)))
+    if used & {o for _, o in at}:
+        print('sky: top row left as it is (shared with another picture)')
+        return
+    for (_, o), c in zip(at, top):
+        banks.data[b][o] = c
+
+
 def make(fx, kind, out_dir=None, list_file=None, edits=None):
     images = kind == 'images'
     src = os.path.join(fx, 'HD', 'source')
@@ -334,6 +358,8 @@ def make(fx, kind, out_dir=None, list_file=None, edits=None):
         log += [f'Processing {"Image" if images else " Wall"} #{idx:03d}  <{name}>', f'File PathName          <{fname}>',
                 f'Dimensions             ({w}X,{h}Y)',
                 f'{w * h} Pixels, {used} PixelsUsed, {used * 100 // (w * h)}%', '']
+    if not images:
+        unseal_sky(fx, pics[0], pics[2:], banks)
     log.append(f'TOTALS: {tot_px} Pixels, {tot_used} Pixels Used, {tot_used * 100 // max(1, tot_px)}%')
     # SaveWalls
     base = 'IMAGES' if images else 'WALLS'

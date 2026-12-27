@@ -22,5 +22,6 @@
 *.pk3
 *.png
 *.o
+*.exe
 __pycache__/
 *.pyc
