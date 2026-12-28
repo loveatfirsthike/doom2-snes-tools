@@ -35,7 +35,7 @@ Windows 10 or 11, about 2 GB of free disk space, and:
 | **Amiga Kickstart 3.1** (A4000) and the **Workbench 3.1** disks: Workbench, Extras, Fonts, Locale, Storage. Still copyrighted | anywhere |
 | **Python 3.11 or newer**, with `py -m pip install numpy scipy pillow networkx` | |
 | **[Git for Windows](https://git-scm.com/)**, for `sh` | |
-| [Mesen](https://www.mesen.ca/) or another accurate emulator, to play | |
+| [Mesen](https://www.mesen.ca/) or another accurate emulator, to play. It also works on a real SNES with an FX Pak Pro, as a member of the community has confirmed | |
 
 DOOM-FX only builds with its original Amiga tools. You never have to touch the Amiga: the scripts start it, run it
 minimised and close it again.

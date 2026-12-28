@@ -40,5 +40,6 @@ Linden's renderer stays as he wrote it.
 ## How far it has been tested
 
 Every level is checked to start, and a script checks that its exit can be reached on every difficulty. Episode 1 (before
-MAP09 was added) was played from start to finish in Mesen; Episodes 2 and 3 were played in parts. Nothing has been
-tested on real hardware yet. Reports are welcome.
+MAP09 was added) was played from start to finish in Mesen; Episodes 2 and 3 were played in parts. A member of
+the community built the game with the Builder and ran it on a real SNES with an FX Pak Pro flash cartridge: it works. More
+reports are welcome.
