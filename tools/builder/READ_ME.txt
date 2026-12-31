@@ -26,6 +26,8 @@ HOW TO USE IT
      With "Choose files", pick PSXDOOM.CE.zip: the builder finds the others next to it.
   4. Tick the episodes and press Build. Each takes a few minutes.
 
+"Floors: On/Off" in the pause menu switches the pictures on floors and ceilings off.
+
 The ROMs appear in the ROMs folder. Play them in an accurate emulator such as Mesen, or on a
 flash cartridge that supports the Super FX 2 chip.
 

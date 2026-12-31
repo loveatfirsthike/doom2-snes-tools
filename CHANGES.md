@@ -57,6 +57,8 @@ perfect one now has a fair way across. No route was removed.
 
 | Change | Why | What it does for the game |
 |---|---|---|
+| **Pictures on floors and ceilings** | The Reality Engine draws them in plain colours. Every floor now shows the closest of 8 pictures, in its own colours | Metal, wood, stone and grass underfoot, as in Doom II. It costs about 3 % of the speed, and *Floors* in the pause menu switches it off |
+| **Water, blood, slime and lava flow** | The same pictures, moved a little with every frame | You can tell a pool from a floor at a glance |
 | **No thin line above the sky** | The sky's top row was a filler colour that the converter needs while packing | The sky reaches the edge of the screen, as in Doom II |
 | **No stray line on top of walls** | Rounding could leave one screen row, which got the picture's bottom row | Clean seams, most of all across the Icon's face |
 | **Doom II title, intermission, level names and status bar icons** | SNES Doom shows Doom's | Each cartridge names its episode on the title screen |
@@ -73,6 +75,7 @@ perfect one now has a fair way across. No route was removed.
 | **Its own wall texture table for each level** | A wall stores its texture in one byte: 128 textures for the whole game | 128 textures for *each level*, and switches that visibly flip |
 | **Lookalike texture columns are stored once** | Episode 1 with all its textures was over 2 MB | Room for MAP09 without dropping a single texture |
 | **New actions**: crusher switches, light switches, the Icon's lift | The engine never needed them | MAP04, MAP06, MAP28 and MAP30 work as designed |
+| **The table of sight lines is worked out while playing** | It took 8 KB, and it is only sines and cosines put together | The room for the floor and ceiling pictures, without losing a wall or a level |
 | **Circle strafing**: turn and strafe at the same time | The engine kept the turning and the strafing speed in the same place, so strafing stopped you from turning | Hold a strafe button and the opposite direction to circle around a monster while you keep it in your sights. Walking, turning and strafing on their own feel the same as before |
 | **A monster that loses its target in the middle of an attack no longer stops the game** | The engine keeps a list of attacks to carry out. When an explosion took the target away in the same frame, it skipped half an entry and read the rest wrongly. Arch-viles and rockets on MAP30 could set it off | No more stretched picture and freeze in the Icon of Sin fight |
 | **Walls no longer vanish when you stand exactly on the edge of a map section** | The engine counted the edge as outside. MAP29B's first teleporter puts you right on one | The start room of The Living End's second half looks solid |

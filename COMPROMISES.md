@@ -17,7 +17,8 @@ Linden's renderer stays as he wrote it.
 
 | Compromise | Why |
 |---|---|
-| **Monsters always face you; floors and ceilings are flat colours** | That is how the Reality Engine reaches playable speed on a SNES |
+| **Monsters always face you** | That is how the Reality Engine reaches playable speed on a SNES |
+| **Floors and ceilings share 8 pictures per cartridge**, each floor in its own colours; far away they fade to a plain colour, and ceiling lights and teleporters stay plain | There is little room left on the cartridges, and distant floors would only flicker |
 | **At most 80 monsters per map and difficulty** | The engine holds 100 moving objects, and projectiles need some of them. The weakest monsters are thinned first |
 | **Fewer decorations and small pickups in crowded maps** | At most 180 fixed objects per difficulty, and the level converter rejects a map with 250 in total. *Barrels o' Fun* keeps 76 of its 213 barrels: the engine draws 28 objects at once, and more barrels would have hidden the monsters |
 | **Walls at half horizontal detail where space requires it** (all of Episode 1) | Better than losing textures |

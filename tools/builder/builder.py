@@ -331,7 +331,7 @@ def build(eps):
             made = b.build(e, f'build/doom2/builder_e{e}.sfc', say, fresh=True)
         except (b.StepError, b.amiga.ToolError) as x:
             raise Problem(f'Episode {e} could not be built: {str(x).strip().splitlines()[-1][:300]} '
-                          f'(details: {os.path.join(ROOT, "build", "doom2")}, build_e{e}.log and amiga_e{e}.log)')
+                          f'(details: {os.path.join(ROOT, "build", "doom2")}, build_e{e}_floors.log and amiga_e{e}_floors.log)')
         shutil.move(made, os.path.join(OUT, NAMES[e] + '.sfc'))
         shutil.rmtree(b_tree(e), ignore_errors=True)            # 60 MB of leftovers
     n = len(eps)
@@ -339,7 +339,7 @@ def build(eps):
 
 
 def b_tree(ep):
-    return os.path.join(ROOT, 'doom2-fx' if ep == 1 else f'doom2-fx-e{ep}')
+    return os.path.join(ROOT, 'doom2-fx-floors' if ep == 1 else f'doom2-fx-e{ep}-floors')
 
 
 def main():

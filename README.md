@@ -7,7 +7,8 @@ Tools that turn **your own copy of Doom II** into three Super Nintendo cartridge
 - **Episode 3: Return to Hell** — MAP21 to MAP30, the Icon of Sin and the cast call
 
 They run on Randy Linden's *Reality Engine* from [DOOM-FX](https://github.com/RandalLinden/DOOM-FX), the engine
-behind SNES Doom (1995), with Doom II's monsters, Super Shotgun, music and story screens added.
+behind SNES Doom (1995), with Doom II's monsters, Super Shotgun, music and story screens added, and pictures on the floors
+and ceilings.
 
 > **No game is included, and none will be.** There is no ROM, WAD, map, picture, sound or story text in
 > this repository, and please don't ask for them in the issues. You need your own legally obtained files.
@@ -52,11 +53,13 @@ py tools/doom2/build.py 1
 ```
 
 (`2` and `3` for the other episodes; `--fresh` starts from an untouched copy of the fork.) `py tools/builder/package.py`
-makes the Builder's zip. The ROMs are byte for byte the same as with the route below.
+makes the Builder's zip. With `--plain-floors` the floors and ceilings keep one plain colour, and the ROMs are byte for byte the
+same as with the route below.
 
 ## Building with the emulated Amiga
 
-The original route, with partial builds for quick changes. Run everything in *Git Bash*, from this folder.
+The original route, with partial builds for quick changes. It doesn't have the pictures on floors and ceilings yet. Run
+everything in *Git Bash*, from this folder.
 
 **1. Set up the Amiga** (once; the names are examples, `.adf` or `.zip`):
 
@@ -101,6 +104,7 @@ Set `D2_ROM=build/doom2/test.sfc` in front to leave the previous ROM alone.
 | | |
 |---|---|
 | Difficulty, status bar, controls | as in SNES Doom |
+| Floors and ceilings | pause, then **Floors: On/Off**: pictures or plain colours |
 | Cheats | pause, then **Cheats**: God Mode, health, weapons, keys, level select |
 
 There are no saves: use the level select to carry on where you left off.
@@ -109,7 +113,8 @@ There are no saves: use the level select to carry on where you left off.
 
 `tools/doom2/build_cart.sh` runs the steps in order: PlayStation maps to PC format and splitting
 (`doom2_psx.py`), score screen, engine patches, menus, title, music, sounds, textures and sprites, levels, then
-the Amiga tools and the linker. Each script starts with a description. `tools/doom2/doom2_monsters.py` holds the monster
+the Amiga tools and the linker. `tools/doom2/build.py` does the same without the Amiga, and adds the floors and ceilings
+(`doom2_floors.py`). Each script starts with a description. `tools/doom2/doom2_monsters.py` holds the monster
 table and engine limits, and `MAP_FIXES` in `doom2_levels.py` the map edits.
 
 `tools/heretic/` is the converter library, shared with

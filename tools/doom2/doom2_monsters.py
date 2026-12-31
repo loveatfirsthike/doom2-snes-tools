@@ -23,7 +23,7 @@ MARK = 'Doom II'
 EPISODE = int(_os.environ.get('D2_EPISODE', '1'))
 EPISODE_TITLES = {1: 'Episode 1: Star Base', 2: 'Episode 2: The City', 3: 'Episode 3: Return to Hell'}
 _ROOT = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
-FX = _os.path.join(_ROOT, 'doom2-fx' if EPISODE == 1 else f'doom2-fx-e{EPISODE}')
+FX = _os.path.join(_ROOT, _os.environ.get('D2_FX') or ('doom2-fx' if EPISODE == 1 else f'doom2-fx-e{EPISODE}'))
 ROM = _os.path.join(_ROOT, 'build', 'doom2', f'DOOM2_E{EPISODE}.sfc')
 if EPISODE == 1:
     WAD = _os.path.join(_ROOT, 'Doom II', 'DOOM2.WAD')

@@ -24,11 +24,15 @@ class StepError(Exception):
     pass
 
 
-def build(ep, rom=None, say=print, fresh=False, edits='art_edits'):
+def build(ep, rom=None, say=print, fresh=False, edits='art_edits', floors=True):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith('PYTHON')}
     env.update(D2_EPISODE=str(ep), PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8', PYTHONHASHSEED='0')   # same ROM every time
+    tag = ''
+    if floors:                                                  # a tree of its own, made anew every time
+        env['D2_FX'], tag = 'doom2-fx-floors' if ep == 1 else f'doom2-fx-e{ep}-floors', '_floors'
+        fresh = True
     os.makedirs('build/doom2', exist_ok=True)
-    log = open(f'build/doom2/build_e{ep}.log', 'w', encoding='utf-8')
+    log = open(f'build/doom2/build_e{ep}{tag}.log', 'w', encoding='utf-8')
 
     def py(script, *args):
         t = time.time()
@@ -58,6 +62,8 @@ def build(ep, rom=None, say=print, fresh=False, edits='art_edits'):
     py('doom2/doom2_intermission.py', wad, *f, '--patch-asm')    # doom2_engine.py builds on its patches
     py('doom2/doom2_engine.py', *f)
     py('doom2/doom2_cheats.py', *f, '--patch-asm')
+    if floors:
+        py('doom2/doom2_floors.py', 'menu')
     say('Title and menus')
     py('doom2/doom2_title.py', wad, *f, '--fork', FORK)
     say('Music and sounds')
@@ -65,13 +71,15 @@ def build(ep, rom=None, say=print, fresh=False, edits='art_edits'):
     py('doom2/doom2_sfx.py', wad, '--install', fx)
     say('Walls, monsters and items')
     py('doom2/doom2_art.py', wad, *f, '--fork', FORK)
+    if floors:
+        py('doom2/doom2_floors.py', 'codes')
     py('doom2/doom2_ssg.py', wad, *f, '--fork', FORK)
     py('doom2/doom2_cast.py', *f, '--edits', f'{edits}/D3')
     say('Levels')
     py('doom2/doom2_levels.py', wad, *f)
     say('Packing the pictures')
     py('doom2/mkwall.py', *f, 'both', '--edits', f'{edits}/D{ep}')
-    m = amiga.Amiga(fx, f'build/doom2/amiga_e{ep}.log')
+    m = amiga.Amiga(fx, f'build/doom2/amiga_e{ep}{tag}.log')
     say('Converting the levels')
     m.art(slots)
     if ep == 3:                                                 # the cast call's background
@@ -85,6 +93,8 @@ def build(ep, rom=None, say=print, fresh=False, edits='art_edits'):
                     if d not in skip and os.path.isdir(f'{fx}/HD2/REALITY2/LEVELS/{d}'))
     py('doom2/doom2_objfix.py', *f, '--shift-only', *retail)
     py('doom2/doom2_tight.py', *f)
+    if floors:
+        py('doom2/doom2_floors.py', 'code')
     say('Putting the cartridge together')
     m.cut()
     m.sounds()
@@ -99,13 +109,14 @@ def main():
     ap.add_argument('-o', '--rom')
     ap.add_argument('--fresh', action='store_true', help='start from an untouched copy of the DOOM-FX fork')
     ap.add_argument('--edits', default='art_edits', help='folder with the pictures saved by the art editor')
+    ap.add_argument('--plain-floors', action='store_true', help='one colour for each floor and ceiling, as in SNES Doom')
     a = ap.parse_args()
     t = time.time()
 
     def say(s):
         print(f'[{time.time() - t:5.0f} s] {s}', flush=True)
     try:
-        say('Done: ' + build(a.episode, a.rom, say, a.fresh, a.edits))
+        say('Done: ' + build(a.episode, a.rom, say, a.fresh, a.edits, not a.plain_floors))
     except (StepError, amiga.ToolError) as e:
         sys.exit(f'== {e}')
 
