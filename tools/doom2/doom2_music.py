@@ -76,19 +76,20 @@ M.ALIAS = {m: _canon[(m - 4) % len(MAPS)] for m in range(4, 21)
            if m not in {x for _, x, _ in EXTRA} and (m >= 4 + len(MAPS) or (m - 4) not in _built.values())}   # spare slots and repeats
 
 ORGAN_BSN, ORGAN_WAVE, SQUARE_BSN = 99, 61, 79
-ORGAN_HARMONICS = {1: 1.0, 2: 0.75, 3: 0.55, 4: 0.45, 6: 0.3, 8: 0.22}    # drawbars 8', 4', 2 2/3', 2', 1 1/3', 1'
+ORGAN_HARMONICS = {1: 1.0, 2: 0.7, 3: 0.3, 4: 0.15, 6: 0.04}   # 16' (an octave below), 8', 5 1/3', 4', 2 2/3': little on top, or it whistles
 ORGAN_LEVEL = 20.0          # Doom level (EVol*vel/256); the square lead's is ~30, the string pad's ~15
 
 
 def organ_wave(square):
     """square: (3-byte header + BRR, loop offset) of the square lead: 1 silent block, 2 attack blocks, then a
-    2-block loop holding one 32-sample cycle. Same layout, drawbar-organ cycle."""
+    2-block loop holding one 32-sample cycle. The organ has a 4-block loop holding one 64-sample cycle, so its
+    second harmonic is the note itself and the header's pitch stays right."""
     raw, loop = square
     assert len(raw) == 3 + 5 * 9 and loop == 27, (len(raw), loop)
-    x = np.arange(32) * 2 * np.pi / 32
-    cyc = sum(a * np.sin(h * x) for h, a in ORGAN_HARMONICS.items())
+    x = np.arange(64) * 2 * np.pi / 64
+    cyc = sum(a * np.sin(h * x + h * h * .7) for h, a in ORGAN_HARMONICS.items())
     cyc = cyc / np.abs(cyc).max() * 12000
-    pcm = [0] * 16 + [int(round(v)) for v in np.concatenate([cyc, cyc])]
+    pcm = [0] * 16 + [int(round(v)) for v in np.concatenate([cyc[32:], cyc])]
     brr = sm.brr_encode(pcm, loop_block=3)
     return raw[:3] + brr, loop
 

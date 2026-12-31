@@ -65,6 +65,7 @@ perfect one now has a fair way across. No route was removed.
 | **Story text screens** after MAP06, MAP11, MAP20 and MAP30, with *D_READ_M* | Doom II's story lives there | Every cartridge ends with a proper ending |
 | **Cast call** after the last story screen of Episode 3 | It is Doom II's curtain call | Every monster, animated and shootable |
 | **Doom II's soundtrack and sounds** converted for the SNES sound driver | — | The right music on the right map |
+| **An organ of its own for Running from Evil** | The song needs a rock organ, and SNES Doom has none; the closest instrument whistled | A full, low organ behind the guitars |
 | **Cheat menu** in the pause menu: God Mode, health, all weapons, all keys, level select | It began as a testing tool | Try any level, or get past a hard one. SNES Doom has no saves or passwords, so level select is also the way back in |
 | **Every difficulty plays the whole cartridge** | SNES Doom ends early on the easy ones | Nobody is locked out of levels |
 
@@ -80,8 +81,11 @@ perfect one now has a fair way across. No route was removed.
 | **A monster that loses its target in the middle of an attack no longer stops the game** | The engine keeps a list of attacks to carry out. When an explosion took the target away in the same frame, it skipped half an entry and read the rest wrongly. Arch-viles and rockets on MAP30 could set it off | No more stretched picture and freeze in the Icon of Sin fight |
 | **Walls no longer vanish when you stand exactly on the edge of a map section** | The engine counted the edge as outside. MAP29B's first teleporter puts you right on one | The start room of The Living End's second half looks solid |
 | **The Inmost Dens (MAP14) is cut in a better place** | The skull bars are lowered by a switch behind the red door. The first cut put the bars and the switch into different halves | Both halves can be finished |
+| **The Inmost Dens, part 1: open stairs and a clear exit** | Two torches had ended up so close together on the temple's front steps that nobody could pass. The exit looked like any other corner | The torches stand at the sides. The exit has a red pad and an EXIT sign |
+| **MAP19: one torch less in each row across the lake** | Decorations are half as wide again as in Doom II, so the rows closed the way | There is a gap to walk through |
 | **Used-up doors and switches no longer block the ones behind them** | The engine always takes the first usable wall in reach, even a spent one. In MAP27 the opened blue door hid the skull switch behind it | The red key in MAP27 can be reached, as on PC |
 | **The engine's lists of visible walls and floors have an end** | It never checked them. MAP29B and MAP19B show more walls than fit, and from some places the game froze. From a few exact angles MAP29B had too many floors as well | No more freezes. When a list is full, only the farthest piece is left out |
+| **The list of visible map sections is filled from the player outwards** | It was filled from the far end. When it was full, the nearest sections were missing: in the south building of MAP14 the whole room vanished when you looked north | Only the farthest sections can be missing |
 | **Walls that almost touch are drawn in the right order** | Where two walls run a few units apart, the hidden one could be drawn first and leave a hole. In MAP29B it looked like a pillar that isn't there | The phantom pillar is gone |
 | **Touched-up art survives a rebuild** | Walls and sprites are converted again on every build | Edited pictures in `art_edits/` are used instead of the converted ones |
 | **Lifts come back to where they were used** | The engine always returned them to their height at the start of the level. Where a switch raises the lift first (MAP23, MAP28, MAP29B), it went down once and stayed there, which could trap the player | Those lifts work every time, as on PC |

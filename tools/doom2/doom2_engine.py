@@ -1078,9 +1078,19 @@ _RU2XYUsed
 
     # Full lists. Doom-FX never checks its two wall lists: with more than MaxRLVSegs (168) visible walls the
     # list ran into the clip zones behind it, and an AREA/SEGS list past the end of cartridge RAM wrapped to
-    # $700000; the GSU then looped forever (MAP29B, MAP19B and MAP14B from some places). Both lists are
-    # filled nearest first, so stop adding when full: only the farthest walls are missing.
+    # $700000; the GSU then looped forever (MAP29B, MAP19B and MAP14B from some places). Stop adding when full.
+    # The AREA list was filled farthest first and read backwards, so a full one lost the room around the player
+    # (MAP14A's south building, looking north). Now it is filled nearest first and linked forwards: only the
+    # farthest walls are missing.
     s = pristine(fx, 'rlbsp.a')
+    s.sub('\twith\trAreaPtrP\t\t\t; Previous AREA/SEGS Entry\n\tbra\t_RLBSPNode0\n\tsub\trAreaPtrP\n',
+          f'\tiwt\trAreaPtrP,#<SLAreaPtr\t\t; {MARK}: the first AREA\'s address goes here\n'
+          '\tbra\t_RLBSPNode0\n\tnop\n')
+    s.sub('\tmove\t(<SLAreaPtr),rAreaPtrP\t\t; Save Pointer to First AREA/SEGS Entry\n',
+          f'\tsub\tr0\t\t\t\t; {MARK}: no AREA after the last one\n\tstw\t(rAreaPtrP)\n')
+    s.sub('\tfrom\trAreaPtrP\t\t\t; Save Pointer to Previous AREA/SEG\n\tstw\t(rAreaPtr)\n',
+          f'\tfrom\trAreaPtr\t\t\t; {MARK}: the AREA before points to this one\n\tstw\t(rAreaPtrP)\n')
+    s.sub('\tbpl\t_RBN4000\t\t\t; >= 0 = LEFT\n', f'\tbmi\t_RBN4000\t\t\t; {MARK}: the near side first\n')
     s.sub('\tmove\tr0,(<EMAREAS)\t\t\t; AREA Base\n',
           '\tmove\tr0,(<EMAREAS)\t\t\t; AREA Base\n'
           f'\tiwt\tr1,#$fe80\t\t\t; {MARK}: room for one more AREA (27 SEGS)?\n'

@@ -108,6 +108,16 @@ def palette():
     return np.array([[v >> s & 31 for s in (0, 5, 10)] for v in p], float) * 255 / 31
 
 
+def light_maps():
+    return np.frombuffer(open(os.path.join(FX, 'HD2/REALITY2/DATA/COLOUR/COLOURMAPS'), 'rb').read(), np.uint8).reshape(-1, 256)
+
+
+def empty():
+    """Colour numbers without light steps (139, 168, 173, ...): Doom never uses them. They become 0, and the Super FX
+    does not draw colour 0: the last picture's dots would stay there (pink floors)."""
+    return np.flatnonzero((light_maps()[:32] == 0).any(0))
+
+
 GREY = np.array((0.3, 0.59, 0.11))
 
 
@@ -178,6 +188,7 @@ def codes():
     # the plain colour shows far away and with the floors off: the number it had, or the one that looks most like it
     was = [int(t[row[k[0]]]) for k in kinds]
     far = ((pal[:, None] - pal[was][None]) ** 2).sum(2) ** 0.5   # colour number x kind
+    far[empty()] = 1e6                                          # never a floor's colour
     # room for the descriptions (4 bytes each) in the same page: groups of numbers that no floor would like to have
     want, need = np.minimum(far.min(1), 60), len(kinds)
     for c, k in zip(was, kinds):                                # a floor's old number: the more ground, the dearer
@@ -234,13 +245,16 @@ def codes():
 
 
 def near(pal, c):
-    return int(((pal[1:] - c) ** 2 @ GREY).argmin()) + 1
+    d = (pal - c) ** 2 @ GREY
+    d[empty()] = 1e6
+    return int(d.argmin())
 
 
 def tables():
     j, pal = json.load(open(os.path.join(BIN, 'floors.json'))), palette()
-    maps = np.frombuffer(open(os.path.join(FX, 'HD2/REALITY2/DATA/COLOUR/COLOURMAPS'), 'rb').read(), np.uint8).reshape(-1, 256)
+    maps = light_maps()
     pics, kinds = j['pictures'], [(n, p, np.array(c), code) for n, p, c, code in j['kinds']]
+    assert not {k[3] for k in kinds} & set(empty().tolist()), 'a floor with an empty colour number'
     count = [sum(k[1] == i for k in kinds) for i in range(len(pics))]
     half = {0: [], 1: []}                                       # two pictures in a block; kinds evenly on both halves
     for i in sorted(range(len(pics)), key=lambda i: -count[i]):

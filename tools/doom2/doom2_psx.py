@@ -279,6 +279,11 @@ LINE_DROPS = {}
 # the Icon's brain: from the end of its shaft to just behind the slot (doom2_icon); Ultra-Violence's Revenant
 # stands right in front of it, in the line of fire: to one side
 THING_MOVES = {30: {88: (2880, 1432), 66: (3520, 896)}}
+# decorations in the way: {place: new place, or None to leave it out}. In this engine they are 48 units wide, not 32.
+# MAP14: the reducer filled in the two niches of these torches and put them on the temple's front steps, 57 units
+# apart, so nobody got in. MAP19: rows of torches across the lake; the middle one goes, for a way through
+THING_SHIFTS = {14: {(2019, 43): (1996, 43), (2076, 43): (2100, 43)},
+                19: {(-1472, 800): None, (-896, 1984): None, (2368, 1760): None}}
 # decorations put on a map: (x, y, thing). MAP30: the end of the room behind the Icon's face, where Doom II keeps
 # its brain; thing 20's picture is doom2_art.OWN_IMAGES
 THING_ADDS = {30: [(2880, 1648, 20)]}
@@ -753,6 +758,13 @@ def split_inmost(red):
     sides, lines = bytearray(red['SIDEDEFS']), bytearray(red['LINEDEFS'])
     porch, out = len(m.secs), len(m.secs) + 1
     secs += secs[81 * 26:82 * 26] * 2
+    for s in (porch, out):                              # easy to spot: a red pad in bright light ...
+        secs[s * 26 + 4:s * 26 + 12] = b'GATE01\0\0'
+        struct.pack_into('<h', secs, s * 26 + 20, 208)
+    for s in {porch, out} | bars:                       # under a roof: sky showed over the back wall
+        struct.pack_into('<h', secs, s * 26 + 2, 248)
+        secs[s * 26 + 12:s * 26 + 20] = secs[104 * 26 + 12:104 * 26 + 20]
+    struct.pack_into('<h', secs, 104 * 26 + 2, 248)     # ... and an EXIT sign (32 x 16) over the way in
     v0 = len(m.verts)
     for x, y in ((2976, 640), (3072, 640), (3072, 608), (2976, 608)):
         verts += struct.pack('<hh', x, y)
@@ -784,9 +796,37 @@ def split_inmost(red):
     line(e, se, out)
     line(se, sw, out)
     line(sw, w, out)
+    va, vb = m.verts.index((3072, 704)), m.verts.index((2976, 704))
+    i = next(i for i, l in enumerate(m.lines) if l[:2] == (va, vb))
+    s1, s2 = m.lines[i][5:]
+    assert m.side_sec(s2) == 104 and m.secs[m.side_sec(s1)][1] == 264
+    v0 = len(verts) // 4
+    verts += struct.pack('<4h', 3040, 704, 3008, 704)
+    struct.pack_into('<H', lines, i * 14 + 2, v0)       # 32 units of wall, the sign, 32 units of wall
+    for k, (a, b) in enumerate(((v0, v0 + 1), (v0 + 1, vb)), 1):
+        two = []
+        for s, x in ((s1, 32 * k), (s2, 64 - 32 * k)):
+            sides += sides[s * 30:s * 30 + 30]
+            struct.pack_into('<h', sides, len(sides) - 30, struct.unpack_from('<h', sides, s * 30)[0] + x)
+            two.append(len(sides) // 30 - 1)
+        fl = m.lines[i][2]
+        if k == 1:
+            sides[two[0] * 30:two[0] * 30 + 12] = struct.pack('<hh8s', 0, 0, b'EXIT')
+            fl |= 8                                     # the picture starts at the ceiling
+        lines += struct.pack('<HHHHHHH', a, b, fl, 0, 0, *two)
+    struct.pack_into('<h', sides, s2 * 30, struct.unpack_from('<h', sides, s2 * 30)[0] + 64)
+    hall, lit = m.side_sec(s1), len(secs) // 26         # and a pool of light under the sign, 16 units deep
+    secs += secs[hall * 26:hall * 26 + 26]
+    struct.pack_into('<hHH', secs, lit * 26 + 20, 224, 0, 0)
+    sign = len(lines) // 14 - 2                         # its front side faces the hall
+    struct.pack_into('<H', sides, struct.unpack_from('<H', lines, sign * 14 + 10)[0] * 30 + 28, lit)
+    verts += struct.pack('<4h', 3040, 720, 3008, 720)
+    line(v0, v0 + 2, hall, lit)
+    line(v0 + 2, v0 + 3, hall, lit)
+    line(v0 + 3, v0 + 1, hall, lit)
     lumps.update(SECTORS=bytes(secs), VERTEXES=bytes(verts), SIDEDEFS=bytes(sides), LINEDEFS=bytes(lines))
     m1 = hp.Map(lumps)
-    keep = (set(range(len(m.secs))) - temple - gone - unreached) | {104, porch} | bars
+    keep = (set(range(len(m.secs))) - temple - gone - unreached) | {104, porch, lit} | bars
     one, _ = hs.make_part(lumps, m1, keep, [(porch, out)])
     # ---- part 2: starts just past the bars, which are down, with both keys at hand. The way out of its moat was round
     # through part 1: a piece of the entrance walkway becomes a lift that Use calls from the moat on either side
@@ -853,7 +893,9 @@ def split_map(name, red, max_parts=3, seeds_max=40):
     import heretic_splitplan as sp
     import nodebuild
     key = hashlib.sha1(b''.join(red[k] for k in ('THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SECTORS'))).hexdigest()
-    if key.startswith(HAND_SPLITS.get(name, ('no', None))[0]):
+    if name in HAND_SPLITS and not key.startswith(HAND_SPLITS[name][0]):
+        raise SystemExit(f'{name}: not the map its cut was made for ({key[:10]})')
+    if name in HAND_SPLITS:
         parts = globals()[HAND_SPLITS[name][1]](red)
         print(f'{name}: cut by hand, {[counts(p) for p in parts]}')
         assert all(fits(p) for p in parts), f'{name}: too big'
@@ -1071,6 +1113,25 @@ def restore_pc_monsters(pc_map, parts, st):
         parts[pn] = dict(parts[pn], THINGS=bytes(things[pn]))
 
 
+def _shift_things(pc_map, parts):
+    """THING_SHIFTS, on the finished parts: the splits were chosen for the maps as they were."""
+    todo = dict(THING_SHIFTS.get(pc_map, {}))
+    if not todo:
+        return
+    found = set()
+    for pn, p in parts.items():
+        out = b''
+        for x, y, a, t, f in struct.iter_unpack('<hhHHH', p['THINGS']):
+            if (x, y) in todo:
+                found.add((x, y))
+                if todo[x, y] is None:
+                    continue
+                x, y = todo[x, y]
+            out += struct.pack('<hhHHH', x, y, a, t, f)
+        parts[pn] = dict(p, THINGS=out)
+    assert found == set(todo), f'MAP{pc_map:02d}: nothing at {set(todo) - found}'
+
+
 def prepare_map(m, split):
     """The slow part of one map, in its own process: convert, reduce, split if it is over the limits.
     -> (map, reduced lumps, parts or None, what it printed)"""
@@ -1126,6 +1187,7 @@ def build_wad(ep, maps, split=True):
         st_mon = collections.Counter()
         if m not in PC_MAPS:
             restore_pc_monsters(m, parts, st_mon)
+            _shift_things(m, parts)
         print(f'   MAP{m:02d} monsters from the PC map: {dict(st_mon)}')
         for pn, p in parts.items():
             out_maps[pn] = p
