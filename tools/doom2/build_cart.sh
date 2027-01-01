@@ -40,6 +40,7 @@ elif [ "$MODE" = sprites ]; then
     py -I tools/doom2/doom2_art.py "$WAD" --fx "$FX" --fork "$FORK" --images-only
     py -I tools/doom2/mkwall.py --fx "$FX" both --edits "art_edits/D$D2_EPISODE"
     py -I tools/doom2/doom2_tight.py --fx "$FX"
+    py -I tools/doom2/doom2_splash.py --fx "$FX"
     touch "$FX/HD/source/rlwalls.a" "$FX/HD/source/rlimages.a" "$FX/HD/source/"rlwallimgdef*.a
     py tools/amiga/uae.py run tools/amiga/jobs/relink.job --tree "$FX" --timeout 3600 | tail -2
     fail
@@ -73,6 +74,7 @@ elif [ "$MODE" = levels ] || [ "$MODE" = update ] || [ "$MODE" = refresh ]; then
     grep -E "OBJECTS \(|@@RC=[^0]" amiga/Setup/job.log || true
     py -I tools/doom2/doom2_objfix.py --fx "$FX"
     py -I tools/doom2/doom2_tight.py --fx "$FX"
+    py -I tools/doom2/doom2_splash.py --fx "$FX"
     touch "$FX/HD/source/e1my.a" "$FX/HD/source/e2my.a" "$FX/HD/source/rllevels.a"
     py tools/amiga/uae.py run "$LINK" --tree "$FX" --timeout 3600 | tail -2
     fail
@@ -94,6 +96,7 @@ else
     grep -E "OBJECTS \(|@@RC=[^0]" amiga/Setup/job.log || true
     D2_FX="$FX" D2_SLOTS="$SLOTS" powershell -NoProfile -ExecutionPolicy Bypass -File tools/doom2/post_art.ps1
     py -I tools/doom2/doom2_tight.py --fx "$FX"
+    py -I tools/doom2/doom2_splash.py --fx "$FX"
     touch "$FX/HD/source/score.a" "$FX/HD/source/e1my.a" "$FX/HD/source/e2my.a"
     py tools/amiga/uae.py run tools/doom2/jobs/doom2_build.job --tree "$FX" --timeout 5400 | tail -2
     fail

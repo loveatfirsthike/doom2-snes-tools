@@ -93,6 +93,7 @@ def build(ep, rom=None, say=print, fresh=False, edits='art_edits', floors=True):
                     if d not in skip and os.path.isdir(f'{fx}/HD2/REALITY2/LEVELS/{d}'))
     py('doom2/doom2_objfix.py', *f, '--shift-only', *retail)
     py('doom2/doom2_tight.py', *f)
+    py('doom2/doom2_splash.py', *f)
     if floors:
         py('doom2/doom2_floors.py', 'code')
     say('Putting the cartridge together')

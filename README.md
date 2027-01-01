@@ -10,7 +10,7 @@ They run on Randy Linden's *Reality Engine* from [DOOM-FX](https://github.com/Ra
 behind SNES Doom (1995), with Doom II's monsters, Super Shotgun, music and story screens added, and pictures on the floors
 and ceilings.
 
-> **No game is included, and none will be.** There is no ROM, WAD, map, picture, sound or story text in
+> **No game is included, and none will be.** There is no ROM, WAD, or any map, picture, sound or story text of a game in
 > this repository, and please don't ask for them in the issues. You need your own legally obtained files.
 
 > ### Just want to play? Use the Builder

@@ -667,14 +667,6 @@ def menu():
     menu; it needs 13 now, so they move to the right edge, outside the picture."""
     import doom2_cheats as dc
     f = dc.BigFont()
-    g, left, wide = f.g['E']                                    # there is no F: an E without its lowest bar
-    g = g.copy()
-    g[5:, 10:] = 0
-    g[7:, 7:] = 0
-    g[7:11, :7] = f.g['L'][0][3:7, :7]
-    g[11] = 0
-    g[11, 4:6] = 42
-    f.g['F'] = g, left, wide
     art = os.path.join(FX, 'HD2/REALITY2/ART')
     a = dc.TOGGLE_NEW
     for name in ('MainMenu', 'CheatMenu'):

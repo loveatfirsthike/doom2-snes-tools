@@ -21,6 +21,7 @@
 *.zip
 *.pk3
 *.png
+!/tools/doom2/splash_*.png
 *.o
 *.exe
 __pycache__/

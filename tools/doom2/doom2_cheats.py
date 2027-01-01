@@ -62,6 +62,23 @@ def level_names():
     return out
 
 
+# touched up by hand, where a letter was cut out with a bit of its neighbour: row, column, colour (0 = clear)
+TOUCH_UPS = {
+    'E': '3,12,0 4,12,0 5,12,0 6,12,0 7,12,0',
+    'F': '3,12,0 4,12,0',
+    'S': '2,12,0 3,12,0 4,12,0 11,12,0',
+    'a': '1,0,0 2,0,0 3,0,0 5,0,0 6,0,0 7,0,0',
+    'f': '6,6,0 9,6,0',
+    'k': '5,9,0 6,9,0 7,9,0 8,9,0',
+    'o': '2,0,0 3,0,0 4,0,0 9,0,0 10,0,0 11,0,0',
+    'p': '2,11,0 8,11,0 9,11,0',
+    's': '4,9,0 5,9,0 6,9,0 8,0,0',
+    't': '6,9,0 7,9,0 8,9,0',
+    'y': '6,10,0 7,10,0 8,10,0',
+    "'": '4,3,0 5,3,0 6,3,0 7,3,0 8,3,0 9,3,0 10,3,0 11,3,0',
+}
+
+
 class BigFont:
     """Glyphs (menu CMAP indices, 12 rows, 0 = clear) cut from the fork's menu art."""
 
@@ -97,6 +114,21 @@ class BigFont:
                 gaps_sp = segs[k][0] - segs[k - 1][1]
                 self.space = gaps_sp
         self.gap = int(np.median(gaps))
+        g, left, wide = self.g['E']                             # there is no F: an E without its lowest bar
+        g = g.copy()
+        g[5:, 10:] = 0
+        g[7:, 7:] = 0
+        g[7:11, :7] = self.g['L'][0][3:7, :7]
+        g[11] = 0
+        g[11, 4:6] = 42
+        self.g['F'] = g, left, wide
+        for c, px in TOUCH_UPS.items():
+            g, left, wide = self.g[c]
+            g = g.copy()
+            for p in px.split():
+                y, x, v = map(int, p.split(','))
+                g[y, x] = v
+            self.g[c] = g, left, wide
 
     def width(self, text):
         w = 0

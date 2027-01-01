@@ -62,6 +62,9 @@ perfect one now has a fair way across. No route was removed.
 | **No thin line above the sky** | The sky's top row was a filler colour that the converter needs while packing | The sky reaches the edge of the screen, as in Doom II |
 | **No stray line on top of walls** | Rounding could leave one screen row, which got the picture's bottom row | Clean seams, most of all across the Icon's face |
 | **Doom II title, intermission, level names and status bar icons** | SNES Doom shows Doom's | Each cartridge names its episode on the title screen |
+| **Our own splash screen** ("Ported to SNES by Channel 3 Labs", with credits) in place of the Williams logo | Williams published SNES Doom in 1995 and has no part in this port | You see who made what, in the space the logo took |
+| **The red text at the start is about Doom II**, and says that this is an unofficial port | It was SNES Doom's, and named its publisher and a Nintendo licence | It says what this is |
+| **Cleaner menu letters**, touched up by hand | The words SNES Doom never had are put together from its own letters, and some brought a bit of their neighbour along | No stray dots in *Cheats*, *Floors* and the cheat menu |
 | **Story text screens** after MAP06, MAP11, MAP20 and MAP30, with *D_READ_M* | Doom II's story lives there | Every cartridge ends with a proper ending |
 | **Cast call** after the last story screen of Episode 3 | It is Doom II's curtain call | Every monster, animated and shootable |
 | **Doom II's soundtrack and sounds** converted for the SNES sound driver | — | The right music on the right map |
