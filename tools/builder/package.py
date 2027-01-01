@@ -62,7 +62,7 @@ def main():
         f.write('1 24 "builder.manifest"\n1 ICON "builder.ico"\n')
     cc('windres', 'builder.rc', '-O', 'coff', '-o', 'builder.res')
     cc('gcc', '-O2', '-Wall', '-s', '-municode', '-mwindows', '-static', '-o', os.path.join(TOP, NAME + '.exe'),
-       os.path.join(HERE, 'builder.c'), 'builder.res', '-lcomctl32', '-lcomdlg32', '-lshell32', '-lgdi32')
+       os.path.join(HERE, 'builder.c'), 'builder.res', '-lcomctl32', '-lcomdlg32', '-lshell32', '-lole32', '-luuid', '-lgdi32')
 
     for t in ('doom2', 'heretic', 'amirun', 'builder'):
         copy(os.path.join(ROOT, 'tools', t), os.path.join(files, 'tools', t), lambda d, n: n.endswith('.exe'))

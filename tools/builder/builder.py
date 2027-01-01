@@ -13,6 +13,7 @@ Nothing here is a copy of a game: the player brings the files, and they never le
 import hashlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,9 @@ class NoDownload(Exception):
 
 def tell(kind, *words):
     print('@' + kind, *words, flush=True)
+
+
+RIGHT_ONE = 'It has to be version 4.0.0, the full version. Press "Get from ModDB": the right download starts by itself.'
 
 
 def digest(path, how):
@@ -108,6 +112,9 @@ def put(src, dst):
         return
     with (open(src, 'rb') if isinstance(src, str) else src) as f, open(dst + '.part', 'wb') as g:
         shutil.copyfileobj(f, g, 1 << 20)
+    if os.path.dirname(dst) == CE and digest(dst + '.part', 'sha1') != CE_FILES[os.path.basename(dst)]:
+        os.remove(dst + '.part')                                # another version: its maps would not fit
+        raise Problem('This is not the right PSX Doom CE download. ' + RIGHT_ONE)
     os.replace(dst + '.part', dst)
     if os.path.exists(dst + '.sum'):
         os.remove(dst + '.sum')
@@ -212,6 +219,13 @@ def add_zip(path, stream=None):
     return False
 
 
+def not_this(name, names):
+    """What to say about a zip with nothing in it that the builder needs"""
+    if re.search(r'psx.?doom|doom.?ce|d(oom)?.?64', ' '.join([name, *names[:400]]), re.I):
+        return f'{name} is not the right PSX Doom CE download. {RIGHT_ONE}'
+    return f'Nothing the builder needs in {name}.'
+
+
 def add(paths):
     for path in paths:
         name = os.path.basename(path.rstrip('\\/'))
@@ -247,7 +261,8 @@ def add(paths):
             add_wad(path)
         elif magic[:2] == b'PK':
             if not add_zip(path):
-                raise Problem(f'Nothing the builder needs in {name}.')
+                with zipfile.ZipFile(path) as z:
+                    raise Problem(not_this(name, z.namelist()))
         elif magic in (b"7z\xbc\xaf'\x1c", b'Rar!\x1a\x07'):
             raise Problem(f'Please unpack {name} first, then drop the unpacked folder here.')
         else:

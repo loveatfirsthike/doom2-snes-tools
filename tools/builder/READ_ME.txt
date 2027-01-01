@@ -10,8 +10,9 @@ Makes three Super Nintendo ROMs from your own copy of Doom II:
 No game is included. You need Windows 10 or 11 (64-bit), and:
 
   1. DOOM2.WAD, version 1.9 (14,943,400 bytes), from the original PC game.
-  2. PSX Doom CE 4.0.0, the full version: press "Get from ModDB" in the builder, or go to
-     https://www.moddb.com/mods/doom-ce/downloads/psx-doom-ce-400-full-download
+  2. PSX Doom CE 4.0.0, the full version: press "Get from ModDB" in the builder. The
+     download starts in your browser, and the builder adds the file by itself. The direct link:
+     https://www.moddb.com/downloads/start/316378
      Episodes 2 and 3 use its PlayStation-style maps. Episode 1 works without it, but its story
      screens stay blank.
   3. The DOOM-FX engine: press Download in the builder.

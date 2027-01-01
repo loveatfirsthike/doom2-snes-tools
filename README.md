@@ -30,7 +30,7 @@ Windows 10 or 11, about 2 GB of free disk space, and:
 | What | Where it goes in this folder |
 |---|---|
 | **Doom II**: the original PC `DOOM2.WAD`, version 1.9 (14,943,400 bytes, MD5 `30e3c2d0350b67bfbf47271970b74b2f`). Other editions are untested | `Doom II/DOOM2.WAD` |
-| **[PSX Doom CE](https://www.moddb.com/mods/doom-ce/downloads/psx-doom-ce-400-full-download) 4.0.0, full version** (Episodes 2 and 3, and the story texts of all three) | unpacked in `Doom II/PSXDOOM.CE-4.0.0/`. Used: `PSXDOOM.CE.zip`, `PSXDOOM.CE.Maps.LostLevels.zip`, `game_support.pk3` |
+| **[PSX Doom CE](https://www.moddb.com/mods/doom-ce/downloads/psx-doom-ce-400-full-download) 4.0.0, full version** ([direct download](https://www.moddb.com/downloads/start/316378)) (Episodes 2 and 3, and the story texts of all three) | unpacked in `Doom II/PSXDOOM.CE-4.0.0/`. Used: `PSXDOOM.CE.zip`, `PSXDOOM.CE.Maps.LostLevels.zip`, `game_support.pk3` |
 | **[SunlitSpace542's DOOM-FX fork](https://github.com/Sunlitspace542/DOOM-FX)**, commit `bc5ff3e` ([zip](https://github.com/Sunlitspace542/DOOM-FX/archive/bc5ff3e33838e7c39fb16ca82fdac4c8a8620f58.zip)) | `DOOM-FX-master/DOOM-FX-master_community_fork/` (so that `HD/`, `HD2/`, `HD3/` and `ACCESS/` are directly inside) |
 | **[WinUAE](https://www.winuae.net/) 6.1.0**, 64-bit zip version | `WinUAE6100_x64/` |
 | **Amiga Kickstart 3.1** (A4000) and the **Workbench 3.1** disks: Workbench, Extras, Fonts, Locale, Storage. Still copyrighted | anywhere |

@@ -7,6 +7,7 @@
 #include <shellapi.h>
 #include <wchar.h>
 #include <stdlib.h>
+#include "moddb.h"
 
 #define WM_LINE (WM_APP + 1)            /* lParam: a line of text from builder.py, to be freed */
 #define WM_OVER (WM_APP + 2)
@@ -19,7 +20,6 @@ static WCHAR root[MAX_PATH * 2];
 static int have[3], dpi = 96, busy, failed;     /* have: 0 no, 1 warn, 2 ok */
 static COLORREF colour[3] = {RGB(190, 40, 30), RGB(190, 120, 0), RGB(20, 130, 50)};
 static const WCHAR *TITLE = L"Doom II SNES Builder";
-static const WCHAR *PSX_PAGE = L"https://www.moddb.com/mods/doom-ce/downloads/psx-doom-ce-400-full-download";
 
 static int px(int v) { return MulDiv(v, dpi, 96); }
 
@@ -209,11 +209,10 @@ static LRESULT CALLBACK proc_(HWND h, UINT m, WPARAM w, LPARAM l)
             if (MessageBox(h, L"Download the DOOM-FX engine (about 22 MB) from GitHub?\n\nIt is Randy Linden's SNES Doom source "
                            L"code, in SunlitSpace542's version.", TITLE, MB_OKCANCEL | MB_ICONQUESTION) == IDOK) run(L"engine");
             return 0;
-        case ID_PSX:                            /* a page, not a file: the visitor presses ModDB's own download button */
-            if (MessageBox(h, L"Open the PSX Doom CE 4.0.0 page on ModDB in your web browser?\n\nPress the download button there. "
-                           L"It is a big file (hundreds of MB). When it is finished, drop it on this window.\n\nOnly Episodes 2 "
-                           L"and 3 need it. Without it, Episode 1 has no story texts.", TITLE,
-                           MB_OKCANCEL | MB_ICONQUESTION) == IDOK) ShellExecute(h, L"open", PSX_PAGE, 0, 0, SW_SHOWNORMAL);
+        case ID_PSX:
+            i = get_psx(h, TITLE);
+            if (i == 1) { wcscpy(list, L"add"); add(list, caught); run(list); }
+            if (i == 2) SetWindowText(line, L"Waiting for your browser: the file is added here by itself.");
             return 0;
         case ID_EP1: case ID_EP2: case ID_EP3: refresh(); return 0;
         case ID_BUILD:
@@ -229,6 +228,15 @@ static LRESULT CALLBACK proc_(HWND h, UINT m, WPARAM w, LPARAM l)
             return 0; }
         }
         break;
+    case WM_TIMER:                              /* is the download from ModDB there? */
+        if (w != WATCH || !watching || busy) return 0;
+        if (have[1] == 2) { watching = 0; KillTimer(h, WATCH); return 0; }
+        if (!look_for_psx()) return 0;
+        watching = 0; KillTimer(h, WATCH);
+        wcscpy(list, L"add"); add(list, caught);
+        run(list);
+        FlashWindow(h, TRUE);
+        return 0;
     case WM_LINE: got((WCHAR *)l); free((void *)l); return 0;
     case WM_OVER: {
         DWORD code = 0;
@@ -245,7 +253,7 @@ static LRESULT CALLBACK proc_(HWND h, UINT m, WPARAM w, LPARAM l)
         GetWindowText(line, buf, 200);
         if (!wcsncmp(buf, L"Looking at", 10) || !wcsncmp(buf, L"Unpacking", 9) || !buf[0] || !wcsncmp(buf, L"Downloading", 11) || (!code && !wcsncmp(buf, L"The download", 12))) {
             SendMessage(bar, PBM_SETPOS, 0, 0);
-            SetWindowText(line, have[0] && have[2] ? L"Ready to build. About 2 minutes per episode." : L"Waiting for your files.");
+            SetWindowText(line, watching ? L"Waiting for your browser: the file is added here by itself." : have[0] && have[2] ? L"Ready to build. About 2 minutes per episode." : L"Waiting for your files.");
         }
         if (first) { first = 0; if (__argc > 1) { wcscpy(list, L"add"); for (i = 1; i < __argc; i++) add(list, __wargv[i]); run(list); } }
         return 0; }
